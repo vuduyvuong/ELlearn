@@ -688,7 +688,7 @@ Return strictly valid JSON: {"enReply":"...", "viMeaning":"...", "coachingTip":"
     const ragBlock = ragContext
       ? `\n\n**Dữ liệu tra cứu trực tiếp từ kho ELlearn IELTS:**\n${ragContext}`
       : '';
-    return `Chào bạn! Mình là **Coach Oliver** — gia sư IELTS của bạn.${ragBlock}\n\nVới câu hỏi *"${message.slice(0, 120)}"*, bạn có thể áp dụng ngay 3 nguyên tắc vàng IELTS:\n1. **Mở rộng ý (A-R-E)**: Trả lời trực tiếp → Giải thích lý do (*because / given that*) → Ví dụ cụ thể.\n2. **Nâng cấp Collocation**: Thay từ phổ thông bằng cụm học thuật (VD: *reduce pollution → curb carbon emissions*, *solve a problem → address/tackle an issue*).\n3. **Gắn GEMINI_API_KEY** vào \`backend/.env\` để mở khóa trọn vẹn chế độ chấm Writing/Speaking chuyên sâu bằng Gemini LLM nhé!`;
+    return `Chào bạn! Mình là **Coach Oliver** — gia sư IELTS của bạn.${ragBlock}\n\nHiện hệ thống AI chuyên sâu đang tạm bận, nhưng với câu hỏi *"${message.slice(0, 120)}"*, bạn có thể áp dụng nhanh 2 nguyên tắc IELTS:\n1. **Mở rộng ý (A-R-E)**: Trả lời trực tiếp → Giải thích lý do (*because / given that*) → Ví dụ cụ thể.\n2. **Nâng cấp Collocation**: Thay từ phổ thông bằng cụm học thuật (VD: *reduce pollution → curb carbon emissions*, *solve a problem → address/tackle an issue*).\n\nBạn thử gửi lại sau vài giây để mình phân tích chi tiết hơn nhé!`;
   }
 
   private async callGeminiText(
@@ -703,8 +703,8 @@ Return strictly valid JSON: {"enReply":"...", "viMeaning":"...", "coachingTip":"
         ...(process.env.GEMINI_MODEL?.trim()
           ? [process.env.GEMINI_MODEL.trim()]
           : []),
-        'gemini-2.5-flash',
-        'gemini-2.0-flash',
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
       ]),
     );
 
@@ -723,14 +723,24 @@ Return strictly valid JSON: {"enReply":"...", "viMeaning":"...", "coachingTip":"
                 ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
               },
             }),
-            signal: AbortSignal.timeout(18_000),
+            signal: AbortSignal.timeout(30_000),
           },
         );
-        if (!res.ok) continue;
+        if (!res.ok) {
+          this.logger.warn(`Gemini (${model}) HTTP ${res.status}`);
+          continue;
+        }
         const json = (await res.json()) as {
-          candidates?: { content?: { parts?: { text?: string }[] } }[];
+          candidates?: {
+            content?: { parts?: { text?: string; thought?: boolean }[] };
+          }[];
         };
-        const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        const parts = json.candidates?.[0]?.content?.parts ?? [];
+        const text = parts
+          .filter((p) => !p.thought && typeof p.text === 'string')
+          .map((p) => p.text)
+          .join('')
+          .trim();
         if (text) return text;
       } catch (err) {
         this.logger.warn(`Gemini (${model}) error: ${String(err)}`);
