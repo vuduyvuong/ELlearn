@@ -257,10 +257,14 @@ export default function LessonDetailPage() {
                         <Badge variant="teal">{v.partOfSpeech}</Badge>
                         {v.cefrTag && <Badge variant="gold">{v.cefrTag}</Badge>}
                       </div>
-                      <p className="font-ipa mt-1 text-xs text-[#8b2635]">
-                        UK {v.phoneticUk}
-                        {v.phoneticUs ? ` · US ${v.phoneticUs}` : ""}
-                        {v.stressPattern ? ` · Trọng âm: ${v.stressPattern}` : ""}
+                      <p className="font-ipa mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8b2635]">
+                        <span className="whitespace-nowrap">UK {v.phoneticUk}</span>
+                        {v.phoneticUs && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="whitespace-nowrap">US {v.phoneticUs}</span>
+                          </>
+                        )}
                       </p>
                     </div>
                     <div className="flex gap-1.5">
