@@ -355,12 +355,13 @@ export function AppShell({
         </main>
 
         <footer className="hidden border-t border-[#e4dac5] bg-[#f2ece0]/70 py-5 text-xs text-[#556070] lg:block">
-          <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3 px-6">
+          <div className="mx-auto flex max-w-[1720px] flex-wrap items-center justify-between gap-3 pl-6 pr-60">
             <p className="font-medium text-[#162032]">
               © 2026 ELlearn IELTS — Nền tảng tự học IELTS Foundation → Band 8.0+ dành cho người Việt.
             </p>
             <div className="flex items-center gap-4 font-semibold">
               <Link href="/about" className="hover:text-[#1b365d]">Giới thiệu</Link>
+              <Link href="/donate" className="hover:text-[#8b2635]">Ủng hộ</Link>
               <Link href="/terms" className="hover:text-[#1b365d]">Điều khoản</Link>
               <Link href="/privacy" className="hover:text-[#1b365d]">Quyền riêng tư</Link>
               <Link href="/contact" className="hover:text-[#1b365d]">Liên hệ</Link>

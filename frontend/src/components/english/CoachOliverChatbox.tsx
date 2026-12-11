@@ -266,12 +266,12 @@ export function CoachOliverChatbox({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex items-center gap-2.5 rounded-2xl border-2 border-[#d5b874] bg-gradient-to-br from-[#1b365d] via-[#132847] to-[#8b2635] px-4 py-2.5 text-xs font-bold text-[#fffdf8] shadow-[0_12px_28px_-6px_rgba(16,34,61,0.55)] transition hover:scale-[1.03] active:scale-95 lg:right-6 lg:bottom-6 cursor-pointer"
+        className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 flex items-center gap-2 rounded-full border-2 border-[#d5b874] bg-gradient-to-br from-[#1b365d] via-[#132847] to-[#8b2635] px-3.5 py-2 text-xs font-bold text-[#fffdf8] shadow-[0_12px_28px_-6px_rgba(16,34,61,0.55)] transition hover:scale-[1.03] active:scale-95 lg:right-5 lg:bottom-5 cursor-pointer"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#fffdf8]/15 text-[#f7e2b5]">
           <Bot className="h-4 w-4" />
         </span>
-        <span className="text-left leading-tight">
+        <span className="text-left leading-tight pr-0.5">
           <span className="block text-[10px] font-medium text-[#f7e2b5]">
             Gia sư IELTS 24/7
           </span>
