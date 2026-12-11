@@ -1,0 +1,15 @@
+node_modules
+.next
+.vercel
+next-env.d.ts
+dist
+build
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+coverage
+backend/uploads/*
+!backend/uploads/.gitkeep
+.DS_Store
+Thumbs.db

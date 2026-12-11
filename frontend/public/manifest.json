@@ -1,0 +1,18 @@
+{
+  "name": "ELlearn IELTS — Luyện thi IELTS Foundation đến Band 8.0+",
+  "short_name": "ELlearn IELTS",
+  "description": "Nền tảng tự học tiếng Anh & luyện thi IELTS toàn diện cho người Việt với Coach Oliver AI, 44 âm IPA, FSRS Flashcard và đề thi thích ứng.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ec",
+  "theme_color": "#1b365d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/ellearn-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

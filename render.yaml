@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: ellearn-ielts-api
+    runtime: node
+    rootDir: backend
+    region: singapore
+    plan: free
+    buildCommand: npm ci && npm run build:prod
+    startCommand: npm run start:deploy
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ENABLE_PRO_BILLING
+        value: "false"
+      - key: AUDIO_CACHE_MAX_ENTRIES
+        value: "120"

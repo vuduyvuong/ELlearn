@@ -1,0 +1,464 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+}
+
+enum PlanTier {
+  FREE
+  PRO
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+  EXPIRED
+}
+
+enum ExerciseType {
+  CHOICE
+  FILL_BLANK
+}
+
+enum IeltsLevel {
+  FOUNDATION
+  BAND_5
+  BAND_6
+  BAND_7
+  BAND_8
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TestType {
+  VOCAB
+  GRAMMAR
+  PHONICS
+  LISTENING
+  READING
+  MOCK_IELTS
+}
+
+enum PhonicsCategory {
+  MONOPHTHONG
+  DIPHTHONG
+  CONSONANT_VOICED
+  CONSONANT_UNVOICED
+}
+
+model User {
+  id               String                @id @default(cuid())
+  email            String                @unique
+  passwordHash     String?
+  name             String?
+  age              Int?
+  location         String?
+  hometown         String?
+  aiMemoryNote     String?
+  avatarUrl        String?
+  role             Role                  @default(STUDENT)
+  plan             PlanTier              @default(FREE)
+  proExpiresAt     DateTime?
+  ieltsLevel       IeltsLevel            @default(FOUNDATION)
+  streakDays       Int                   @default(0)
+  lastStudyDate    DateTime?
+  progress         UserProgress[]
+  srsCards         SrsCard[]
+  attempts         TestAttempt[]
+  comments         Comment[]
+  orders           SubscriptionOrder[]
+  practiceAttempts UserPracticeAttempt[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+}
+
+model SubscriptionOrder {
+  id                 String             @id @default(cuid())
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planCode           String
+  amountVnd          Int
+  paymentMethod      String             @default("VIETQR")
+  status             SubscriptionStatus @default(PENDING)
+  transferCode       String             @unique
+  sepayTransactionId String?            @unique
+  gateway            String?
+  referenceCode      String?
+  note               String?
+  paidAt             DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Course {
+  id          String     @id @default(cuid())
+  level       IeltsLevel
+  title       String
+  slug        String     @unique
+  description String?
+  order       Int        @default(1)
+  lessons     Lesson[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([level, order])
+}
+
+model Lesson {
+  id         String         @id @default(cuid())
+  courseId   String
+  course     Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  slug       String         @unique
+  title      String
+  summary    String?
+  content    Json
+  audioUrl   String?
+  isPro      Boolean        @default(false)
+  order      Int            @default(1)
+  vocabulary Vocabulary[]
+  grammar    Grammar[]
+  tests      Test[]
+  progress   UserProgress[]
+  comments   Comment[]
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([courseId, order])
+}
+
+model Vocabulary {
+  id            String     @id @default(cuid())
+  word          String
+  phoneticUk    String
+  phoneticUs    String?
+  partOfSpeech  String     @default("noun")
+  cefrTag       String?
+  stressPattern String?
+  wordFamily    String?
+  collocations  String?
+  meaningVi     String
+  exampleEn     String?
+  exampleVi     String?
+  audioUrl      String?
+  level         IeltsLevel @default(FOUNDATION)
+  lessonId      String?
+  lesson        Lesson?    @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  srsCards      SrsCard[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@unique([lessonId, word])
+  @@index([word])
+  @@index([phoneticUk])
+  @@index([level])
+  @@index([lessonId])
+}
+
+model PhonicsSymbol {
+  id               String          @id @default(cuid())
+  symbol           String          @unique
+  label            String
+  category         PhonicsCategory
+  orderIndex       Int             @default(1)
+  articulationVi   String
+  mouthPositionVi  String
+  vietnameseTrapVi String
+  spellings        Json
+  examples         Json
+  minimalPairs     Json
+  mnemonicVi       String?
+  level            IeltsLevel      @default(FOUNDATION)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([category, orderIndex])
+  @@index([level])
+}
+
+model WordRoot {
+  id           String     @id @default(cuid())
+  root         String     @unique
+  origin       String
+  meaningVi    String
+  meaningEn    String
+  derivatives  Json
+  ieltsTipVi   String
+  mnemonicVi   String?
+  level        IeltsLevel @default(BAND_5)
+  orderIndex   Int        @default(1)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([level, orderIndex])
+}
+
+model PhrasalVerb {
+  id              String     @id @default(cuid())
+  phrase          String     @unique
+  phonetic        String?
+  meaningVi       String
+  academicSynonym String?
+  separable       Boolean    @default(false)
+  registerNote    String?
+  exampleEn       String
+  exampleVi       String
+  commonMistakeVi String?
+  topic           String     @default("General")
+  level           IeltsLevel @default(BAND_5)
+  orderIndex      Int        @default(1)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([level, orderIndex])
+  @@index([topic])
+}
+
+model Grammar {
+  id          String            @id @default(cuid())
+  pattern     String
+  meaningVi   String
+  explanation String
+  structure   String?
+  examples    Json
+  level       IeltsLevel        @default(FOUNDATION)
+  isPro       Boolean           @default(false)
+  orderIndex  Int               @default(1)
+  difficulty  Int               @default(1) // 1 = Nền tảng, 2 = Ứng dụng IELTS, 3 = Ăn điểm Band cao
+  lessonId    String?
+  lesson      Lesson?           @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  exercises   GrammarExercise[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([lessonId, pattern])
+  @@index([level])
+  @@index([pattern])
+  @@index([lessonId, orderIndex])
+  @@index([level, difficulty, orderIndex])
+}
+
+model GrammarExercise {
+  id            String       @id @default(cuid())
+  grammarId     String
+  grammar       Grammar      @relation(fields: [grammarId], references: [id], onDelete: Cascade)
+  type          ExerciseType @default(CHOICE)
+  prompt        String
+  hint          String?
+  options       Json
+  correctAnswer String
+  explanation   String
+  order         Int          @default(1)
+  createdAt     DateTime     @default(now())
+
+  @@unique([grammarId, order])
+  @@index([grammarId, order])
+}
+
+model Test {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  description String?
+  level       IeltsLevel    @default(FOUNDATION)
+  type        TestType      @default(VOCAB)
+  timeLimit   Int           @default(600)
+  isPro       Boolean       @default(false)
+  lessonId    String?
+  lesson      Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  questions   Question[]
+  attempts    TestAttempt[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([level, type])
+  @@index([lessonId])
+}
+
+model Question {
+  id            String  @id @default(cuid())
+  testId        String
+  test          Test    @relation(fields: [testId], references: [id], onDelete: Cascade)
+  prompt        String
+  promptContext String?
+  options       Json
+  correctAnswer String
+  explanation   String?
+  order         Int     @default(1)
+
+  @@unique([testId, order])
+  @@index([testId, order])
+}
+
+model TestAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testId         String
+  test           Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  score          Float
+  totalQuestions Int
+  correctCount   Int
+  answers        Json
+  startedAt      DateTime
+  finishedAt     DateTime @default(now())
+
+  @@index([userId, finishedAt])
+}
+
+model UserProgress {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status      ProgressStatus @default(IN_PROGRESS)
+  completedAt DateTime?
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, lessonId])
+}
+
+model SrsCard {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabId        String
+  vocabulary     Vocabulary @relation(fields: [vocabId], references: [id], onDelete: Cascade)
+  ease           Float      @default(2.5)
+  interval       Int        @default(1)
+  repetitions    Int        @default(0)
+  lapses         Int        @default(0)
+  stability      Float      @default(1)
+  difficulty     Float      @default(5)
+  state          String     @default("NEW")
+  reps           Int        @default(0)
+  dueDate        DateTime   @default(now())
+  lastReviewedAt DateTime?
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([userId, vocabId])
+  @@index([userId, dueDate])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  body      String
+  parentId  String?
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  createdAt DateTime  @default(now())
+
+  @@index([lessonId, createdAt])
+}
+
+model ReadingPassage {
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  level            IeltsLevel
+  orderIndex       Int               @default(1)
+  lengthType       String            @default("MEDIUM") // MEDIUM | LONG
+  title            String
+  titleVi          String
+  topic            String
+  estimatedMinutes Int               @default(6)
+  wordCount        Int
+  contentEn        String            @db.Text
+  paragraphsVi     Json
+  vocabNotes       Json
+  grammarNotes     Json
+  questions        ReadingQuestion[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([level, orderIndex])
+}
+
+model ReadingQuestion {
+  id            String         @id @default(cuid())
+  passageId     String
+  passage       ReadingPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  orderIndex    Int
+  questionEn    String
+  questionVi    String
+  options       Json
+  correctIndex  Int
+  explanationVi String         @db.Text
+  evidenceQuote String         @db.Text
+
+  @@unique([passageId, orderIndex])
+}
+
+model TranslationSet {
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  level         IeltsLevel
+  orderIndex    Int               @default(1)
+  difficulty    Int               @default(1) // 1 = Cơ bản, 2 = Ứng dụng IELTS, 3 = Band 7.5+
+  title         String
+  topic         String
+  description   String            @db.Text
+  targetGrammar Json
+  coreVocab     Json
+  items         TranslationItem[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([level, difficulty, orderIndex])
+}
+
+model TranslationItem {
+  id               String         @id @default(cuid())
+  setId            String
+  set              TranslationSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  orderIndex       Int
+  difficulty       Int            @default(1)
+  vietnamesePrompt String         @db.Text
+  contextNote      String
+  focusGrammar     String
+  hintVocab        Json
+  sampleAnswers    Json
+  keyTokens        Json
+  breakdown        Json
+  explanationVi    String         @db.Text
+
+  @@unique([setId, orderIndex])
+}
+
+model UserPracticeAttempt {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type       String // READING | TRANSLATION_ITEM | TRANSLATION_SET
+  targetId   String
+  score      Int      @default(0)
+  passed     Boolean  @default(false)
+  userAnswer String?  @db.Text
+  meta       Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, type, targetId])
+  @@index([userId, passed])
+}
