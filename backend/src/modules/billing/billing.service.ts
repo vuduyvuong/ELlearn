@@ -85,6 +85,62 @@ export class BillingService {
     return PRO_PLANS;
   }
 
+  getDonateInfo() {
+    const bankCode = (
+      process.env.DONATE_BANK_CODE ||
+      process.env.SEPAY_BANK_CODE ||
+      'MB'
+    ).trim();
+    const accountNo = (
+      process.env.DONATE_ACCOUNT_NUMBER ||
+      process.env.SEPAY_ACCOUNT_NUMBER ||
+      '0832102159'
+    ).trim();
+    const accountName = (
+      process.env.DONATE_ACCOUNT_NAME ||
+      process.env.SEPAY_ACCOUNT_NAME ||
+      'CHU TAI KHOAN ELLEARN'
+    ).trim();
+    const defaultMessage = (
+      process.env.DONATE_MESSAGE || 'Ung ho phat trien ELlearn IELTS'
+    ).trim();
+
+    return {
+      donateEnabled: process.env.DONATE_ENABLED !== 'false',
+      proPaymentsEnabled: isProBillingEnabled(),
+      bankCode,
+      accountNo,
+      accountName,
+      defaultMessage,
+      presets: [
+        {
+          id: 'coffee',
+          label: '1 ly cà phê sáng',
+          amountVnd: 25_000,
+          description: 'Tiếp thêm năng lượng viết bài học & sửa bug',
+        },
+        {
+          id: 'tea',
+          label: 'Ấm trà Oxford',
+          amountVnd: 50_000,
+          description: 'Hỗ trợ duy trì tên miền & server hàng tháng',
+        },
+        {
+          id: 'ai_quota',
+          label: 'Tài trợ AI & Audio',
+          amountVnd: 100_000,
+          description: 'Mở rộng quota Coach Oliver AI & giọng đọc UK/US',
+        },
+        {
+          id: 'patron',
+          label: 'Nhà bảo trợ ELlearn',
+          amountVnd: 200_000,
+          description: 'Đồng hành phát triển thêm đề thi & tính năng mới',
+        },
+      ],
+    };
+  }
+
   async getStatus(userId: string) {
     const [user, orders] = await Promise.all([
       this.prisma.user.findUnique({

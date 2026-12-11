@@ -32,6 +32,11 @@ export class BillingController {
     return this.billingService.getPlans();
   }
 
+  @Get('donate')
+  donate() {
+    return this.billingService.getDonateInfo();
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('status')
   status(@CurrentUser() user: AuthUser) {

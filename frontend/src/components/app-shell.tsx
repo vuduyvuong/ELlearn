@@ -11,9 +11,9 @@ import {
   BookOpen,
   BookText,
   ClipboardCheck,
-  Crown,
   Flame,
   GraduationCap,
+  Heart,
   Home,
   Layers,
   LogOut,
@@ -101,11 +101,11 @@ const MAIN_NAV: NavItem[] = [
     prefixes: ["/ielts", "/quiz"],
   },
   {
-    href: "/pricing",
-    label: "ELlearn Pro",
-    mobileLabel: "Pro",
-    icon: Crown,
-    prefixes: ["/pricing"],
+    href: "/donate",
+    label: "Ủng hộ dự án",
+    mobileLabel: "Donate",
+    icon: Heart,
+    prefixes: ["/donate", "/pricing"],
   },
 ];
 
