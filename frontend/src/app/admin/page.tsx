@@ -70,6 +70,12 @@ export default function AdminDashboardPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-users"] }),
   });
 
+  const toggleRoleMutation = useMutation({
+    mutationFn: ({ id, role }: { id: string; role: "STUDENT" | "ADMIN" }) =>
+      apiPatch(`/admin/users/${id}`, { role }, session?.accessToken),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+
   const createVocabMutation = useMutation({
     mutationFn: () =>
       apiPost(
@@ -201,18 +207,34 @@ export default function AdminDashboardPage() {
                       <Badge variant={u.plan === "PRO" ? "gold" : "outline"}>{u.plan}</Badge>
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      togglePlanMutation.mutate({
-                        id: u.id,
-                        plan: u.plan === "PRO" ? "FREE" : "PRO",
-                      })
-                    }
-                  >
-                    Đổi sang {u.plan === "PRO" ? "FREE" : "PRO"}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={session?.user?.email === u.email || toggleRoleMutation.isPending}
+                      onClick={() =>
+                        toggleRoleMutation.mutate({
+                          id: u.id,
+                          role: u.role === "ADMIN" ? "STUDENT" : "ADMIN",
+                        })
+                      }
+                    >
+                      Đổi sang {u.role === "ADMIN" ? "STUDENT" : "ADMIN"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={togglePlanMutation.isPending}
+                      onClick={() =>
+                        togglePlanMutation.mutate({
+                          id: u.id,
+                          plan: u.plan === "PRO" ? "FREE" : "PRO",
+                        })
+                      }
+                    >
+                      Đổi sang {u.plan === "PRO" ? "FREE" : "PRO"}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </CardContent>
