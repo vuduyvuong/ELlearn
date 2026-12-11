@@ -1,12 +1,24 @@
 import axios, { AxiosError, type RawAxiosRequestHeaders } from "axios";
 import type { ApiEnvelope } from "@/types";
 
+export function normalizeBackendApiUrl(raw?: string): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : trimmed.startsWith("localhost") || trimmed.startsWith("127.0.0.1")
+      ? `http://${trimmed}`
+      : `https://${trimmed}`;
+  return /\/api$/i.test(withProtocol) ? withProtocol : `${withProtocol}/api`;
+}
+
 const SERVER_API_BASE_URL =
-  process.env.INTERNAL_API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
+  normalizeBackendApiUrl(process.env.INTERNAL_API_URL) ||
+  normalizeBackendApiUrl(process.env.NEXT_PUBLIC_API_URL) ||
   "http://127.0.0.1:3001/api";
-const DIRECT_API_BASE_URL =
-  process.env.NEXT_PUBLIC_DIRECT_API_URL?.replace(/\/+$/, "") || "";
+const DIRECT_API_BASE_URL = normalizeBackendApiUrl(
+  process.env.NEXT_PUBLIC_DIRECT_API_URL,
+);
 
 export function isDirectBypassPath(path: string): boolean {
   let normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -50,7 +62,7 @@ export class ApiError extends Error {
   }
 }
 
-export const apiClient = axios.create({ timeout: 32_000 });
+export const apiClient = axios.create({ timeout: 55_000 });
 
 interface RequestOptions extends RequestInit {
   token?: string | null;

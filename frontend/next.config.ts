@@ -1,12 +1,21 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+function normalizeOrigin(raw?: string): string {
+  const trimmed = (raw || "").trim().replace(/\/+$/, "").replace(/\/api$/i, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("localhost") || trimmed.startsWith("127.0.0.1")) {
+    return `http://${trimmed}`;
+  }
+  return `https://${trimmed}`;
+}
+
 const apiOrigin =
-  process.env.INTERNAL_API_URL?.replace(/\/api\/?$/, "") ||
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/?$/, "") ||
+  normalizeOrigin(process.env.INTERNAL_API_URL) ||
+  normalizeOrigin(process.env.NEXT_PUBLIC_API_URL) ||
   "http://127.0.0.1:3001";
-const directApiOrigin =
-  process.env.NEXT_PUBLIC_DIRECT_API_URL?.replace(/\/api\/?$/, "") || "";
+const directApiOrigin = normalizeOrigin(process.env.NEXT_PUBLIC_DIRECT_API_URL);
 const allowedConnectOrigins = Array.from(
   new Set(
     [apiOrigin, directApiOrigin].filter((origin) =>

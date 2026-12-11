@@ -58,11 +58,38 @@ async function bootstrap() {
     app.use(gzipMiddleware);
   }
 
+  const normalizeOriginEntry = (raw: string): string => {
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed.toLowerCase();
+    if (trimmed.startsWith('localhost') || trimmed.startsWith('127.0.0.1')) {
+      return `http://${trimmed.toLowerCase()}`;
+    }
+    return `https://${trimmed.toLowerCase()}`;
+  };
+
   const corsOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
     .split(',')
-    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .map(normalizeOriginEntry)
     .filter(Boolean);
-  const allowedOriginSet = new Set(corsOrigins);
+  const exactOrigins = new Set(corsOrigins.filter((o) => !o.includes('*')));
+  const wildcardRegexes = corsOrigins
+    .filter((o) => o.includes('*'))
+    .map(
+      (pattern) =>
+        new RegExp(
+          `^${pattern
+            .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+            .replace(/\*/g, '[a-z0-9-]+')}$`,
+          'i',
+        ),
+    );
+
+  const isAllowedOrigin = (incoming: string): boolean => {
+    const cleaned = incoming.trim().replace(/\/+$/, '').toLowerCase();
+    if (exactOrigins.has(cleaned)) return true;
+    return wildcardRegexes.some((re) => re.test(cleaned));
+  };
 
   app.setGlobalPrefix('api');
   app.enableCors({
@@ -74,7 +101,7 @@ async function bootstrap() {
         callback(null, true);
         return;
       }
-      callback(null, allowedOriginSet.has(origin.replace(/\/+$/, '')));
+      callback(null, isAllowedOrigin(origin));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],

@@ -5,7 +5,7 @@ services:
     rootDir: backend
     region: singapore
     plan: free
-    buildCommand: npm ci && npm run build:prod
+    buildCommand: npm ci --include=dev && npm run build:prod
     startCommand: npm run start:deploy
     healthCheckPath: /api/health
     envVars:
@@ -18,12 +18,22 @@ services:
       - key: DIRECT_URL
         sync: false
       - key: JWT_SECRET
-        generateValue: true
+        sync: false
       - key: FRONTEND_URL
         sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: ENABLE_PRO_BILLING
         value: "false"
+      - key: DONATE_ENABLED
+        value: "true"
+      - key: DONATE_BANK_CODE
+        sync: false
+      - key: DONATE_ACCOUNT_NUMBER
+        sync: false
+      - key: DONATE_ACCOUNT_NAME
+        sync: false
+      - key: DONATE_MESSAGE
+        value: "Ung ho phat trien ELlearn IELTS"
       - key: AUDIO_CACHE_MAX_ENTRIES
         value: "120"

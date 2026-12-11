@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Volume2 } from "lucide-react";
+import { getApiBaseUrlForPath } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 let activeAudio: HTMLAudioElement | null = null;
@@ -47,7 +48,8 @@ export function SpeakButton({
         activeAudio.pause();
         activeAudio = null;
       }
-      const url = `/api/audio/tts?text=${encodeURIComponent(text)}&lang=${encodeURIComponent(accent)}&gender=${gender}`;
+      const audioBase = getApiBaseUrlForPath("/audio/tts");
+      const url = `${audioBase}/audio/tts?text=${encodeURIComponent(text)}&lang=${encodeURIComponent(accent)}&gender=${gender}`;
       const res = await fetch(url);
       if (res.ok && res.status !== 204) {
         const blob = await res.blob();

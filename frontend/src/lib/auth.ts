@@ -2,10 +2,12 @@ import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 
+import { normalizeBackendApiUrl } from "./api-client";
+
 const API_URL =
-  process.env.INTERNAL_API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:3001/api";
+  normalizeBackendApiUrl(process.env.INTERNAL_API_URL) ||
+  normalizeBackendApiUrl(process.env.NEXT_PUBLIC_API_URL) ||
+  "http://127.0.0.1:3001/api";
 const BRIDGE_SECRET =
   process.env.JWT_SECRET || "ellearn-dev-jwt-secret-change-in-production";
 

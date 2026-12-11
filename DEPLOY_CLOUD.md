@@ -52,20 +52,24 @@ npm run seed:admin
 1. Đẩy thư mục `english-app` lên GitHub.
 2. Trên Render, chọn **New → Blueprint** và chọn repo (tự đọc sẵn [render.yaml](render.yaml)), hoặc tạo Web Service thủ công với:
    - **Root Directory**: `backend`
-   - **Build Command**: `npm ci && npm run build:prod`
+   - **Build Command**: `npm ci --include=dev && npm run build:prod`
    - **Start Command**: `npm run start:deploy` *(tự chạy `prisma migrate deploy` trước khi bật NestJS)*
    - **Health Check Path**: `/api/health`
-3. Điền các **Environment Variables** trên Render:
+3. Điền các **Environment Variables** trên Render (hoặc bấm **Add from .env** và dán nội dung từ file `.env.render.local` đã tạo sẵn ở máy):
 
 | Biến | Giá trị |
 | :--- | :--- |
 | `NODE_ENV` | `production` |
-| `DATABASE_URL` | Pooled PostgreSQL URL từ Neon/Supabase |
-| `DIRECT_URL` | Direct PostgreSQL URL từ Neon/Supabase |
-| `JWT_SECRET` | Chuỗi ngẫu nhiên dài ≥ 32 ký tự *(giữ giống với Vercel)* |
-| `FRONTEND_URL` | `https://ten-app-cua-ban.vercel.app` *(nhiều domain ngăn bằng dấu phẩy)* |
-| `GEMINI_API_KEY` | Khóa Google AI Studio (nếu bật Coach Oliver Gemini + Gemini TTS) |
-| `ENABLE_PRO_BILLING` | `false` *(đổi `true` khi sẵn sàng mở cổng VietQR/SePay)* |
+| `DATABASE_URL` | Pooled PostgreSQL URL từ Neon (`-pooler` + `?sslmode=require`) |
+| `DIRECT_URL` | Direct PostgreSQL URL từ Neon (không `-pooler` + `?sslmode=require`) |
+| `JWT_SECRET` | Chuỗi ngẫu nhiên dài ≥ 32 ký tự *(phải trùng 100% với Vercel)* |
+| `FRONTEND_URL` | `https://ten-app-cua-ban.vercel.app,https://*.vercel.app` |
+| `GEMINI_API_KEY` | Khóa Google AI Studio (bật Coach Oliver Gemini + Gemini TTS) |
+| `ENABLE_PRO_BILLING` | `false` |
+| `DONATE_ENABLED` | `true` |
+| `DONATE_BANK_CODE` | Mã ngân hàng nhận Donate (VD: `MB`, `VCB`, `TCB`, `ACB`...) |
+| `DONATE_ACCOUNT_NUMBER` | Số tài khoản nhận Donate |
+| `DONATE_ACCOUNT_NAME` | Tên chủ tài khoản không dấu |
 
 4. Kiểm tra sau deploy: truy cập `https://<ten-backend>.onrender.com/api/health` → thấy `"status": "ok", "db": "connected"`.
 
