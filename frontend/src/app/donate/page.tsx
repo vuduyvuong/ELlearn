@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Coffee, Copy, Heart, QrCode, Sparkles } from "lucide-react";
+import QRCode from "qrcode";
+import { Check, Coffee, Copy, Download, Heart, QrCode, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EditorialSectionHeader } from "@/components/english/OxfordMotifs";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiGet } from "@/lib/api-client";
 import { formatVnd } from "@/lib/utils";
+import { buildVietQrPayload, sanitizeVietQrNote } from "@/lib/vietqr";
 
 interface DonatePreset {
   id: string;
@@ -74,6 +76,7 @@ export default function DonatePage() {
   const [customAmount, setCustomAmount] = useState<string>("");
   const [note, setNote] = useState<string>("");
   const [copiedKey, setCopiedKey] = useState<"account" | "note" | null>(null);
+  const [localQrDataUrl, setLocalQrDataUrl] = useState<string>("");
 
   const effectiveAmount = useMemo(() => {
     const parsed = Number(customAmount.replace(/\D/g, ""));
@@ -85,12 +88,53 @@ export default function DonatePage() {
 
   const transferNote = useMemo(() => {
     const trimmed = note.trim();
-    return trimmed ? `${defaultMessage} - ${trimmed}`.slice(0, 90) : defaultMessage;
+    const raw = trimmed ? `${defaultMessage} - ${trimmed}` : defaultMessage;
+    return sanitizeVietQrNote(raw) || "Ung ho ELlearn IELTS";
   }, [defaultMessage, note]);
 
-  const qrUrl = useMemo(() => {
+  const vietQrPayload = useMemo(() => {
+    return buildVietQrPayload({
+      bankCode,
+      accountNo,
+      amountVnd: effectiveAmount,
+      note: transferNote,
+    });
+  }, [accountNo, bankCode, effectiveAmount, transferNote]);
+
+  const fallbackQrUrl = useMemo(() => {
     return `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accountNo)}-compact2.png?amount=${effectiveAmount}&addInfo=${encodeURIComponent(transferNote)}&accountName=${encodeURIComponent(accountName)}`;
   }, [accountName, accountNo, bankCode, effectiveAmount, transferNote]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!vietQrPayload) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    QRCode.toDataURL(vietQrPayload, {
+      width: 320,
+      margin: 2,
+      errorCorrectionLevel: "M",
+      color: {
+        dark: "#10223d",
+        light: "#ffffff",
+      },
+    })
+      .then((url) => {
+        if (!cancelled) setLocalQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setLocalQrDataUrl("");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [vietQrPayload]);
+
+  const qrSrc = (vietQrPayload && localQrDataUrl) || fallbackQrUrl;
 
   async function copyText(value: string, key: "account" | "note") {
     try {
@@ -259,29 +303,48 @@ export default function DonatePage() {
 
           <Card className="border-b-[#a67c2e]">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <QrCode className="h-5 w-5 text-[#1b365d]" />
-                Quét mã VietQR
-              </CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <QrCode className="h-5 w-5 text-[#1b365d]" />
+                  Quét mã VietQR 24/7
+                </CardTitle>
+                <Badge variant="gold">NAPAS 247</Badge>
+              </div>
             </CardHeader>
             <CardContent className="flex flex-col items-center space-y-4 text-center">
               <div className="rounded-2xl border-2 border-[#d8cbb1] bg-white p-3 shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={qrUrl}
+                  src={qrSrc}
                   alt={`VietQR ủng hộ ${formatVnd(effectiveAmount)}`}
-                  className="h-72 w-auto max-w-full rounded-lg object-contain"
+                  className="h-64 w-64 rounded-lg object-contain"
                 />
               </div>
               <div className="space-y-1">
                 <p className="font-editorial text-2xl font-bold text-[#8b2635]">
                   {formatVnd(effectiveAmount)}
                 </p>
-                <p className="text-xs text-[#5b5346] flex items-center justify-center gap-1.5">
+                <p className="text-[11px] text-[#5b5346]">
+                  Quét bằng app ngân hàng để tự điền sẵn số tài khoản, số tiền &amp; nội dung CK
+                </p>
+                <p className="text-xs text-[#5b5346] flex items-center justify-center gap-1.5 pt-1">
                   <Heart className="h-3.5 w-3.5 text-[#8b2635]" />
                   Cảm ơn bạn đã tiếp sức cho dự án ELlearn IELTS!
                 </p>
               </div>
+
+              {localQrDataUrl && (
+                <a
+                  href={localQrDataUrl}
+                  download={`vietqr-ellearn-${effectiveAmount}.png`}
+                  className="w-full"
+                >
+                  <Button variant="outline" size="sm" className="w-full">
+                    <Download className="mr-1.5 h-4 w-4" />
+                    Tải mã QR về máy
+                  </Button>
+                </a>
+              )}
             </CardContent>
           </Card>
         </div>
