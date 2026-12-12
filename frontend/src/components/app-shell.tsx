@@ -66,6 +66,13 @@ const MAIN_NAV: NavItem[] = [
     prefixes: ["/vocabulary"],
   },
   {
+    href: "/dictionary",
+    label: "Tra từ điển",
+    mobileLabel: "Từ điển",
+    icon: Search,
+    prefixes: ["/dictionary"],
+  },
+  {
     href: "/grammar",
     label: "Ngữ pháp 4 tầng",
     mobileLabel: "Ngữ pháp",

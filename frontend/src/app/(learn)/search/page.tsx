@@ -53,6 +53,23 @@ function SearchInner() {
         />
       </div>
 
+      {q.trim().length > 0 && (
+        <Link
+          href={`/dictionary?word=${encodeURIComponent(q.trim())}`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#1b365d]/30 bg-[#1b365d]/6 px-4 py-3 text-xs transition hover:border-[#1b365d]"
+        >
+          <div>
+            <p className="font-bold text-[#10223d]">
+              Tra từ điển chi tiết cho &ldquo;{q.trim()}&rdquo;
+            </p>
+            <p className="mt-0.5 text-[#556070]">
+              Xem đầy đủ phiên âm UK/US, loại từ, cấu trúc cách dùng, collocations &amp; từ đồng nghĩa
+            </p>
+          </div>
+          <Badge variant="navy">Mở Từ điển →</Badge>
+        </Link>
+      )}
+
       {isFetching && <p className="text-xs text-[#556070]">Đang tìm kiếm...</p>}
 
       {data && (
@@ -64,13 +81,16 @@ function SearchInner() {
               </h3>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {data.vocabulary.map((v) => (
-                  <Card key={v.id}>
+                  <Card key={v.id} className="transition hover:border-[#1b365d]">
                     <CardContent className="flex items-start justify-between gap-2 pt-4">
-                      <div>
-                        <p className="font-bold text-[#10223d]">{v.word}</p>
+                      <Link
+                        href={`/dictionary?word=${encodeURIComponent(v.word)}`}
+                        className="flex-1"
+                      >
+                        <p className="font-bold text-[#10223d] hover:underline">{v.word}</p>
                         <p className="font-ipa text-xs text-[#8b2635]">{v.phoneticUk}</p>
                         <p className="mt-1 text-xs text-[#1f4e3d]">{v.meaningVi}</p>
-                      </div>
+                      </Link>
                       <SpeakButton text={v.word} size="xs" />
                     </CardContent>
                   </Card>
