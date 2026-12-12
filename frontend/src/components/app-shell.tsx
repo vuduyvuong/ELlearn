@@ -10,6 +10,7 @@ import {
   AudioLines,
   BookOpen,
   BookText,
+  Camera,
   ClipboardCheck,
   Flame,
   GraduationCap,
@@ -71,6 +72,13 @@ const MAIN_NAV: NavItem[] = [
     mobileLabel: "Từ điển",
     icon: Search,
     prefixes: ["/dictionary"],
+  },
+  {
+    href: "/translate-image",
+    label: "Dịch hình ảnh",
+    mobileLabel: "Dịch ảnh",
+    icon: Camera,
+    prefixes: ["/translate-image"],
   },
   {
     href: "/grammar",

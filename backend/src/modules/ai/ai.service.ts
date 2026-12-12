@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { IeltsLevel } from '@prisma/client';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -67,11 +73,34 @@ export const updateAiProfileSchema = z.object({
   aiMemoryNote: z.string().trim().max(600).nullable().optional(),
 });
 
+export const aiTranslateImageSchema = z.object({
+  imageBase64: z.string().trim().min(32).max(5_200_000),
+  mimeType: z
+    .enum(['image/jpeg', 'image/png', 'image/webp'])
+    .default('image/jpeg'),
+  targetLang: z.enum(['vi', 'en']).default('vi'),
+});
+
 export type AiChatDto = z.infer<typeof aiChatSchema>;
 export type AiVoiceRoleplayDto = z.infer<typeof aiVoiceRoleplaySchema>;
 export type AiRemedialDrillDto = z.infer<typeof aiRemedialDrillSchema>;
 export type AiListeningGenerateDto = z.infer<typeof aiListeningGenerateSchema>;
 export type UpdateAiProfileDto = z.infer<typeof updateAiProfileSchema>;
+export type AiTranslateImageDto = z.infer<typeof aiTranslateImageSchema>;
+
+export interface ImageTranslationResult {
+  detectedLanguage: string;
+  extractedText: string;
+  translatedText: string;
+  keyVocabulary: {
+    word: string;
+    phoneticUk: string;
+    partOfSpeech: string;
+    meaningVi: string;
+  }[];
+  grammarNotesVi: string;
+  targetLang: 'vi' | 'en';
+}
 
 @Injectable()
 export class AiService {
@@ -703,6 +732,174 @@ Return strictly valid JSON: {"enReply":"...", "viMeaning":"...", "coachingTip":"
       ? `\n\n**Dữ liệu tra cứu trực tiếp từ kho ELlearn IELTS:**\n${ragContext}`
       : '';
     return `Chào bạn! Mình là **Coach Oliver** — gia sư IELTS của bạn.${ragBlock}\n\nHiện hệ thống AI chuyên sâu đang tạm bận, nhưng với câu hỏi *"${message.slice(0, 120)}"*, bạn có thể áp dụng nhanh 2 nguyên tắc IELTS:\n1. **Mở rộng ý (A-R-E)**: Trả lời trực tiếp → Giải thích lý do (*because / given that*) → Ví dụ cụ thể.\n2. **Nâng cấp Collocation**: Thay từ phổ thông bằng cụm học thuật (VD: *reduce pollution → curb carbon emissions*, *solve a problem → address/tackle an issue*).\n\nBạn thử gửi lại sau vài giây để mình phân tích chi tiết hơn nhé!`;
+  }
+
+  async translateImage(
+    dto: AiTranslateImageDto,
+    user: AuthUser | undefined,
+    ip: string,
+  ): Promise<ImageTranslationResult> {
+    await this.quota.consume(user, ip);
+
+    let mimeType = dto.mimeType;
+    let rawBase64 = dto.imageBase64.trim();
+    const dataUrlMatch = rawBase64.match(
+      /^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i,
+    );
+    if (dataUrlMatch) {
+      mimeType = (
+        dataUrlMatch[1].toLowerCase() === 'image/jpg'
+          ? 'image/jpeg'
+          : dataUrlMatch[1].toLowerCase()
+      ) as 'image/jpeg' | 'image/png' | 'image/webp';
+      rawBase64 = dataUrlMatch[2].trim();
+    }
+    rawBase64 = rawBase64.replace(/\s+/g, '');
+
+    if (!/^[A-Za-z0-9+/=]+$/.test(rawBase64) || rawBase64.length < 32) {
+      throw new BadRequestException('Dữ liệu hình ảnh không hợp lệ.');
+    }
+
+    const directionInstruction =
+      dto.targetLang === 'en'
+        ? 'Dịch toàn bộ nội dung đọc được sang **tiếng Anh học thuật tự nhiên** (chuẩn IELTS).'
+        : 'Dịch toàn bộ nội dung đọc được sang **tiếng Việt tự nhiên, chuẩn xác**.';
+
+    const prompt = `Bạn là hệ thống OCR & dịch thuật song ngữ Anh–Việt chuẩn IELTS của ELlearn.
+Hãy đọc chính xác toàn bộ chữ viết / đoạn văn / bảng hiệu / tài liệu trong hình ảnh này, sau đó ${directionInstruction}
+Trả về DUY NHẤT một đối tượng JSON hợp lệ (không markdown, không văn bản ngoài JSON) theo cấu trúc:
+{
+  "detectedLanguage": "en|vi|mixed|other",
+  "extractedText": "Toàn bộ văn bản gốc đọc được từ hình ảnh (giữ nguyên xuống dòng gọn gàng; nếu ảnh không có chữ thì trả chuỗi rỗng)",
+  "translatedText": "Bản dịch đầy đủ, mạch lạc theo ngôn ngữ đích",
+  "keyVocabulary": [
+    {
+      "word": "từ hoặc cụm từ tiếng Anh nổi bật (nếu ảnh là tiếng Việt thì trích từ tiếng Anh tương ứng từ bản dịch)",
+      "phoneticUk": "/.../",
+      "partOfSpeech": "noun|verb|adjective|adverb|phrasal verb",
+      "meaningVi": "nghĩa tiếng Việt ngắn gọn"
+    }
+  ],
+  "grammarNotesVi": "1-2 câu ghi chú ngắn gọn về cấu trúc ngữ pháp hoặc ngữ cảnh đáng chú ý trong ảnh (nếu có)."
+}
+Yêu cầu:
+- Trích 3-8 từ vựng đáng học nhất vào "keyVocabulary".
+- Nếu ảnh mờ hoặc hoàn toàn không chứa văn bản, hãy để "extractedText" rỗng và giải thích ngắn gọn trong "translatedText".`;
+
+    const rawText = await this.callGeminiVision(prompt, rawBase64, mimeType);
+    if (!rawText) {
+      throw new ServiceUnavailableException(
+        'Dịch vụ nhận diện & dịch hình ảnh AI đang tạm bận. Vui lòng thử lại sau vài giây.',
+      );
+    }
+
+    try {
+      const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const parsed = JSON.parse(
+        (fenced ? fenced[1] : rawText).trim(),
+      ) as Partial<ImageTranslationResult>;
+      return {
+        detectedLanguage: String(parsed.detectedLanguage || 'en'),
+        extractedText: String(parsed.extractedText || '').trim(),
+        translatedText: String(parsed.translatedText || '').trim(),
+        keyVocabulary: (Array.isArray(parsed.keyVocabulary)
+          ? parsed.keyVocabulary
+          : []
+        )
+          .slice(0, 8)
+          .map((v) => ({
+            word: String(v.word || '').trim(),
+            phoneticUk: String(v.phoneticUk || '').trim(),
+            partOfSpeech: String(v.partOfSpeech || '').trim(),
+            meaningVi: String(v.meaningVi || '').trim(),
+          }))
+          .filter((v) => v.word),
+        grammarNotesVi: String(parsed.grammarNotesVi || '').trim(),
+        targetLang: dto.targetLang,
+      };
+    } catch (err) {
+      this.logger.warn(`TranslateImage JSON parse error: ${String(err)}`);
+      return {
+        detectedLanguage: 'en',
+        extractedText: '',
+        translatedText: rawText,
+        keyVocabulary: [],
+        grammarNotesVi: '',
+        targetLang: dto.targetLang,
+      };
+    }
+  }
+
+  private async callGeminiVision(
+    prompt: string,
+    base64Data: string,
+    mimeType: string,
+  ): Promise<string | null> {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) return null;
+
+    const models = Array.from(
+      new Set([
+        ...(process.env.GEMINI_MODEL?.trim()
+          ? [process.env.GEMINI_MODEL.trim()]
+          : []),
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+      ]),
+    );
+
+    for (const model of models) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    { text: prompt },
+                    {
+                      inlineData: {
+                        mimeType,
+                        data: base64Data,
+                      },
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 2500,
+                responseMimeType: 'application/json',
+              },
+            }),
+            signal: AbortSignal.timeout(35_000),
+          },
+        );
+        if (!res.ok) {
+          this.logger.warn(`Gemini Vision (${model}) HTTP ${res.status}`);
+          continue;
+        }
+        const json = (await res.json()) as {
+          candidates?: {
+            content?: { parts?: { text?: string; thought?: boolean }[] };
+          }[];
+        };
+        const parts = json.candidates?.[0]?.content?.parts ?? [];
+        const text = parts
+          .filter((p) => !p.thought && typeof p.text === 'string')
+          .map((p) => p.text)
+          .join('')
+          .trim();
+        if (text) return text;
+      } catch (err) {
+        this.logger.warn(`Gemini Vision (${model}) error: ${String(err)}`);
+      }
+    }
+    return null;
   }
 
   private async callGeminiText(

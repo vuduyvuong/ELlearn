@@ -23,6 +23,7 @@ import {
   aiListeningGenerateSchema,
   aiRemedialDrillSchema,
   AiService,
+  aiTranslateImageSchema,
   aiVoiceRoleplaySchema,
   updateAiProfileSchema,
 } from './ai.service';
@@ -30,6 +31,7 @@ import type {
   AiChatDto,
   AiListeningGenerateDto,
   AiRemedialDrillDto,
+  AiTranslateImageDto,
   AiVoiceRoleplayDto,
   UpdateAiProfileDto,
 } from './ai.service';
@@ -94,6 +96,17 @@ export class AiController {
     @Res() res: Response,
   ) {
     return this.aiService.chatStream(dto, res, user, extractClientIp(req));
+  }
+
+  @UseGuards(OptionalJwtAuthGuard)
+  @Post('translate-image')
+  translateImage(
+    @CurrentUser() user: AuthUser | undefined,
+    @Body(new ZodValidationPipe(aiTranslateImageSchema))
+    dto: AiTranslateImageDto,
+    @Req() req: Request,
+  ) {
+    return this.aiService.translateImage(dto, user, extractClientIp(req));
   }
 
   @UseGuards(JwtAuthGuard)
