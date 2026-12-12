@@ -30,6 +30,7 @@ import {
 import { apiGet } from "@/lib/api-client";
 import { getQueuedSrsReviews } from "@/lib/offline-sync";
 import { OxfordCrestIcon } from "@/components/english/OxfordMotifs";
+import { WordSuggestInput } from "@/components/english/WordSuggestInput";
 import type { ProgressSummary } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -303,18 +304,19 @@ export function AppShell({
 
             <form
               onSubmit={handleSearchSubmit}
-              className="hidden max-w-md flex-1 items-center gap-2 rounded-xl border-[1.5px] border-[#d5c7ad] bg-[#fffdf8] px-3 py-1.5 shadow-xs focus-within:border-[#1b365d] sm:flex"
+              className="hidden max-w-md flex-1 sm:block"
             >
-              <Search className="h-4 w-4 text-[#7c8594]" />
-              <input
+              <WordSuggestInput
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tra từ vựng IELTS, IPA, Phrasal Verbs, Ngữ pháp... (Ctrl+K)"
-                className="w-full bg-transparent text-xs text-[#162032] placeholder:text-[#7c8594] focus:outline-none"
+                onChange={setSearchQuery}
+                onSelectSuggestion={(word) => {
+                  setSearchQuery("");
+                  router.push(`/dictionary?word=${encodeURIComponent(word)}`);
+                }}
+                placeholder="Tra từ vựng IELTS, IPA, Phrasal Verbs... (Ctrl+K)"
+                inputClassName="h-9 text-xs shadow-xs"
+                showShortcutBadge
               />
-              <kbd className="hidden rounded-md border border-[#dfd3bc] bg-[#f7f4ec] px-1.5 py-0.5 text-[10px] font-bold text-[#556070] md:inline">
-                ⌘K
-              </kbd>
             </form>
 
             <div className="flex items-center gap-2">

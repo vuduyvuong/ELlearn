@@ -11,17 +11,16 @@ import {
   History,
   Layers,
   Loader2,
-  Search,
   Sparkles,
   Tag,
 } from "lucide-react";
 import { apiGet } from "@/lib/api-client";
 import { EditorialSectionHeader } from "@/components/english/OxfordMotifs";
 import { SpeakButton } from "@/components/english/SpeakButton";
+import { WordSuggestInput } from "@/components/english/WordSuggestInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 
 interface DictionaryDefinition {
   meaningVi: string;
@@ -178,16 +177,14 @@ function DictionaryInner() {
       <Card>
         <CardContent className="space-y-4 pt-5">
           <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[#7c8594]" />
-              <Input
-                value={input}
-                onChange={(e) => setDraftInput(e.target.value)}
-                placeholder="Nhập từ tiếng Anh cần tra (VD: mitigate, resilient, take into account...)"
-                className="h-11 pl-10 text-sm"
-                autoFocus
-              />
-            </div>
+            <WordSuggestInput
+              value={input}
+              onChange={(val) => setDraftInput(val)}
+              onSelectSuggestion={(word) => lookupWord(word)}
+              placeholder="Nhập từ tiếng Anh cần tra (VD: mitigate, resilient, take into account...)"
+              autoFocus
+              containerClassName="flex-1"
+            />
             <Button type="submit" size="lg" disabled={!input.trim() || isFetching}>
               {isFetching ? (
                 <>

@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
 import { apiGet } from "@/lib/api-client";
 import { EditorialSectionHeader } from "@/components/english/OxfordMotifs";
 import { SpeakButton } from "@/components/english/SpeakButton";
+import {
+  useDebouncedValue,
+  WordSuggestInput,
+} from "@/components/english/WordSuggestInput";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import type { Grammar, PhonicsSymbol, PhrasalVerb, Vocabulary, WordRoot } from "@/types";
 
 interface SearchResponse {
@@ -23,13 +25,17 @@ interface SearchResponse {
 }
 
 function SearchInner() {
+  const router = useRouter();
   const sp = useSearchParams();
   const [q, setQ] = useState(sp.get("q") ?? "");
+  const debouncedQ = useDebouncedValue(q.trim(), 220);
 
   const { data: res, isFetching } = useQuery({
-    queryKey: ["global-search", q],
-    queryFn: () => apiGet<SearchResponse>(`/search?q=${encodeURIComponent(q.trim())}`),
-    enabled: q.trim().length > 0,
+    queryKey: ["global-search", debouncedQ.toLowerCase()],
+    queryFn: () =>
+      apiGet<SearchResponse>(`/search?q=${encodeURIComponent(debouncedQ)}`),
+    enabled: debouncedQ.length > 0,
+    staleTime: 5 * 60_000,
   });
 
   const data = res?.data;
@@ -42,16 +48,16 @@ function SearchInner() {
         subtitle="Tìm kiếm đồng thời Từ vựng, Ngữ pháp, 44 Âm IPA, Gốc từ Latin–Hy Lạp, Phrasal Verbs và Bài học."
       />
 
-      <div className="relative max-w-2xl">
-        <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-[#7c8594]" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Nhập tiếng Anh hoặc tiếng Việt (VD: mitigate, inversion, spect, carry out, θ...)"
-          className="h-11 pl-10 text-sm"
-          autoFocus
-        />
-      </div>
+      <WordSuggestInput
+        value={q}
+        onChange={setQ}
+        onSelectSuggestion={(word) =>
+          router.push(`/dictionary?word=${encodeURIComponent(word)}`)
+        }
+        placeholder="Nhập tiếng Anh hoặc tiếng Việt (VD: mitigate, inversion, spect, carry out, θ...)"
+        autoFocus
+        containerClassName="max-w-2xl"
+      />
 
       {q.trim().length > 0 && (
         <Link
