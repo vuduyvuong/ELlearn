@@ -3,18 +3,28 @@ import {
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { PlanTier, Role, SubscriptionStatus } from '@prisma/client';
 import { z } from 'zod';
+import { CacheService } from '../../common/cache/cache.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { DictionaryEntry } from '../search/dictionary.service';
+
+const promoteDictSchema = z.object({
+  level: z
+    .enum(['FOUNDATION', 'BAND_5', 'BAND_6', 'BAND_7', 'BAND_8'])
+    .default('BAND_6'),
+});
 
 const updateUserRoleSchema = z.object({
   role: z.enum(['STUDENT', 'ADMIN']).optional(),
@@ -38,7 +48,10 @@ const createVocabSchema = z.object({
 @Roles(Role.ADMIN)
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   @Get('stats')
   async stats() {
@@ -125,12 +138,118 @@ export class AdminController {
   }
 
   @Get('vocabulary')
-  listVocab() {
+  listVocab(@Query('q') q?: string) {
+    const trimmed = q?.trim();
     return this.prisma.vocabulary.findMany({
+      where: trimmed
+        ? {
+            OR: [
+              { word: { contains: trimmed, mode: 'insensitive' } },
+              { meaningVi: { contains: trimmed, mode: 'insensitive' } },
+            ],
+          }
+        : undefined,
       orderBy: { createdAt: 'desc' },
       take: 120,
       include: { lesson: { select: { title: true, slug: true } } },
     });
+  }
+
+  @Get('dictionary-cache')
+  async listDictionaryCache(@Query('q') q?: string) {
+    const trimmed = q?.trim();
+    const [items, totalCached, agg] = await Promise.all([
+      this.prisma.dictionaryCache.findMany({
+        where: trimmed
+          ? {
+              OR: [
+                { word: { contains: trimmed, mode: 'insensitive' } },
+                { summaryVi: { contains: trimmed, mode: 'insensitive' } },
+              ],
+            }
+          : undefined,
+        orderBy: [{ lookupCount: 'desc' }, { lastLookupAt: 'desc' }],
+        take: 100,
+        select: {
+          id: true,
+          wordKey: true,
+          word: true,
+          phoneticUk: true,
+          partOfSpeech: true,
+          summaryVi: true,
+          cefrLevel: true,
+          source: true,
+          lookupCount: true,
+          lastLookupAt: true,
+        },
+      }),
+      this.prisma.dictionaryCache.count(),
+      this.prisma.dictionaryCache.aggregate({ _sum: { lookupCount: true } }),
+    ]);
+
+    return {
+      summary: {
+        totalCached,
+        totalLookups: agg._sum.lookupCount ?? 0,
+      },
+      items,
+    };
+  }
+
+  @Post('dictionary-cache/:id/promote')
+  async promoteDictionaryCache(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(promoteDictSchema))
+    dto: z.infer<typeof promoteDictSchema>,
+  ) {
+    const cached = await this.prisma.dictionaryCache.findUnique({
+      where: { id },
+    });
+    if (!cached) {
+      throw new NotFoundException('Không tìm thấy từ trong bộ nhớ đệm từ điển');
+    }
+
+    const entry = cached.entryJson as unknown as DictionaryEntry;
+    const firstDef = entry?.meanings?.[0]?.definitions?.[0];
+    const collocations = (entry?.collocations ?? [])
+      .slice(0, 4)
+      .map((c) => c.phrase)
+      .join(', ');
+    const wordFamily = (entry?.wordFamily ?? [])
+      .slice(0, 4)
+      .map((w) => (w.partOfSpeech ? `${w.word} (${w.partOfSpeech})` : w.word))
+      .join(', ');
+
+    return this.prisma.vocabulary.create({
+      data: {
+        word: entry?.word || cached.word,
+        phoneticUk: entry?.phoneticUk || cached.phoneticUk || '/.../',
+        phoneticUs: entry?.phoneticUs || entry?.phoneticUk || cached.phoneticUk,
+        partOfSpeech:
+          entry?.meanings?.[0]?.partOfSpeech || cached.partOfSpeech || 'noun',
+        cefrTag: entry?.cefrLevel || cached.cefrLevel || 'B2',
+        meaningVi:
+          entry?.summaryVi || firstDef?.meaningVi || cached.summaryVi || '',
+        collocations: collocations || null,
+        wordFamily: wordFamily || null,
+        exampleEn: firstDef?.exampleEn || null,
+        exampleVi: firstDef?.exampleVi || null,
+        level: dto.level,
+      },
+    });
+  }
+
+  @Delete('dictionary-cache/:id')
+  async deleteDictionaryCache(@Param('id') id: string) {
+    const existing = await this.prisma.dictionaryCache.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy từ trong bộ nhớ đệm');
+    }
+    await this.prisma.dictionaryCache.delete({ where: { id } });
+    this.cache.del(`dict:v1:${existing.wordKey}`);
+    return { deleted: true, id };
   }
 
   @Post('vocabulary')

@@ -25,50 +25,73 @@ export class SearchService {
     const cached = this.cache.get<WordSuggestion[]>(cacheKey);
     if (cached) return cached;
 
-    const [prefixVocab, containsVocab, phrasals, externalSuggestions] =
-      await Promise.all([
-        this.prisma.vocabulary.findMany({
-          where: { word: { startsWith: q, mode: 'insensitive' } },
-          select: {
-            word: true,
-            phoneticUk: true,
-            partOfSpeech: true,
-            meaningVi: true,
-          },
-          orderBy: { word: 'asc' },
-          take: 6,
-        }),
-        q.length >= 2
-          ? this.prisma.vocabulary.findMany({
-              where: {
-                OR: [
-                  { word: { contains: q, mode: 'insensitive' } },
-                  { meaningVi: { contains: q, mode: 'insensitive' } },
-                ],
-              },
-              select: {
-                word: true,
-                phoneticUk: true,
-                partOfSpeech: true,
-                meaningVi: true,
-              },
-              take: 6,
-            })
-          : Promise.resolve([]),
-        this.prisma.phrasalVerb.findMany({
-          where: {
-            OR: [
-              { phrase: { startsWith: q, mode: 'insensitive' } },
-              ...(q.length >= 2
-                ? [{ phrase: { contains: q, mode: 'insensitive' as const } }]
-                : []),
-            ],
-          },
-          select: { phrase: true, meaningVi: true },
-          take: 4,
-        }),
-        this.fetchExternalSuggestions(q),
-      ]);
+    const [
+      prefixVocab,
+      containsVocab,
+      phrasals,
+      dbDictCached,
+      externalSuggestions,
+    ] = await Promise.all([
+      this.prisma.vocabulary.findMany({
+        where: { word: { startsWith: q, mode: 'insensitive' } },
+        select: {
+          word: true,
+          phoneticUk: true,
+          partOfSpeech: true,
+          meaningVi: true,
+        },
+        orderBy: { word: 'asc' },
+        take: 6,
+      }),
+      q.length >= 2
+        ? this.prisma.vocabulary.findMany({
+            where: {
+              OR: [
+                { word: { contains: q, mode: 'insensitive' } },
+                { meaningVi: { contains: q, mode: 'insensitive' } },
+              ],
+            },
+            select: {
+              word: true,
+              phoneticUk: true,
+              partOfSpeech: true,
+              meaningVi: true,
+            },
+            take: 6,
+          })
+        : Promise.resolve([]),
+      this.prisma.phrasalVerb.findMany({
+        where: {
+          OR: [
+            { phrase: { startsWith: q, mode: 'insensitive' } },
+            ...(q.length >= 2
+              ? [{ phrase: { contains: q, mode: 'insensitive' as const } }]
+              : []),
+          ],
+        },
+        select: { phrase: true, meaningVi: true },
+        take: 4,
+      }),
+      this.prisma.dictionaryCache.findMany({
+        where: {
+          OR: [
+            { word: { startsWith: q, mode: 'insensitive' } },
+            ...(q.length >= 2
+              ? [{ word: { contains: q, mode: 'insensitive' as const } }]
+              : []),
+          ],
+        },
+        select: {
+          word: true,
+          phoneticUk: true,
+          partOfSpeech: true,
+          summaryVi: true,
+        },
+        orderBy: { lookupCount: 'desc' },
+        take: 6,
+      }),
+      this.fetchExternalSuggestions(q),
+    ]);
 
     const seen = new Set<string>();
     const results: WordSuggestion[] = [];
@@ -106,6 +129,16 @@ export class SearchService {
         partOfSpeech: v.partOfSpeech,
         meaningVi: v.meaningVi,
         inCurriculum: true,
+      });
+    }
+
+    for (const dc of dbDictCached) {
+      pushUnique({
+        word: dc.word,
+        phoneticUk: dc.phoneticUk || undefined,
+        partOfSpeech: dc.partOfSpeech || undefined,
+        meaningVi: dc.summaryVi || undefined,
+        inCurriculum: false,
       });
     }
 

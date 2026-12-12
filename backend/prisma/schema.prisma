@@ -482,3 +482,22 @@ model UserFeedback {
   @@index([status, createdAt])
   @@index([createdAt])
 }
+
+model DictionaryCache {
+  id           String   @id @default(cuid())
+  wordKey      String   @unique
+  word         String
+  phoneticUk   String   @default("")
+  partOfSpeech String   @default("")
+  summaryVi    String   @default("")
+  cefrLevel    String   @default("")
+  entryJson    Json
+  source       String   @default("hybrid-ai")
+  lookupCount  Int      @default(1)
+  lastLookupAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([lookupCount])
+  @@index([lastLookupAt])
+}

@@ -119,11 +119,16 @@ export class DictionaryService {
       throw new BadRequestException('Vui lòng nhập từ tiếng Anh cần tra cứu.');
     }
 
-    const cacheKey = `dict:v1:${normalized.toLowerCase()}`;
+    const wordKey = normalized.toLowerCase();
+    const cacheKey = `dict:v1:${wordKey}`;
     const cached = this.cache.get<DictionaryEntry>(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      void this.touchDbLookupCount(wordKey);
+      return cached;
+    }
 
-    const [dbVocab, dbPhrasal] = await Promise.all([
+    const [dbCached, dbVocab, dbPhrasal] = await Promise.all([
+      this.prisma.dictionaryCache.findUnique({ where: { wordKey } }),
       this.prisma.vocabulary.findFirst({
         where: { word: { equals: normalized, mode: 'insensitive' } },
         include: { lesson: { select: { slug: true, title: true } } },
@@ -142,6 +147,21 @@ export class DictionaryService {
         }
       : null;
 
+    // 0. Return persisted Neon DB cache immediately (~20-40ms, 0 Gemini tokens!)
+    if (
+      dbCached &&
+      dbCached.entryJson &&
+      typeof dbCached.entryJson === 'object'
+    ) {
+      const persisted = {
+        ...(dbCached.entryJson as unknown as DictionaryEntry),
+        curriculumMatch,
+      };
+      this.cache.set(cacheKey, persisted, 24 * 60 * 60_000);
+      void this.touchDbLookupCount(wordKey);
+      return persisted;
+    }
+
     // 1. Try Gemini structured bilingual Oxford-grade dictionary entry
     const aiEntry = await this.fetchGeminiDictionary(
       normalized,
@@ -159,6 +179,7 @@ export class DictionaryService {
         source: 'hybrid-ai',
       };
       this.cache.set(cacheKey, enriched, 24 * 60 * 60_000);
+      void this.persistToDbCache(wordKey, enriched);
       return enriched;
     }
 
@@ -175,6 +196,7 @@ export class DictionaryService {
         source: 'free-dictionary',
       };
       this.cache.set(cacheKey, merged, 6 * 60 * 60_000);
+      void this.persistToDbCache(wordKey, merged);
       return merged;
     }
 
@@ -236,6 +258,58 @@ export class DictionaryService {
     throw new BadRequestException(
       `Không tìm thấy từ "${normalized}". Hãy kiểm tra lại chính tả tiếng Anh nhé!`,
     );
+  }
+
+  private async touchDbLookupCount(wordKey: string): Promise<void> {
+    try {
+      await this.prisma.dictionaryCache.updateMany({
+        where: { wordKey },
+        data: {
+          lookupCount: { increment: 1 },
+          lastLookupAt: new Date(),
+        },
+      });
+    } catch {
+      // Non-critical metrics update
+    }
+  }
+
+  private async persistToDbCache(
+    wordKey: string,
+    entry: DictionaryEntry,
+  ): Promise<void> {
+    try {
+      const primaryPos = entry.meanings[0]?.partOfSpeech || '';
+      const jsonPayload = JSON.parse(JSON.stringify(entry)) as object;
+      await this.prisma.dictionaryCache.upsert({
+        where: { wordKey },
+        update: {
+          word: entry.word,
+          phoneticUk: entry.phoneticUk || '',
+          partOfSpeech: primaryPos,
+          summaryVi: entry.summaryVi || '',
+          cefrLevel: entry.cefrLevel || '',
+          entryJson: jsonPayload,
+          source: entry.source,
+          lookupCount: { increment: 1 },
+          lastLookupAt: new Date(),
+        },
+        create: {
+          wordKey,
+          word: entry.word,
+          phoneticUk: entry.phoneticUk || '',
+          partOfSpeech: primaryPos,
+          summaryVi: entry.summaryVi || '',
+          cefrLevel: entry.cefrLevel || '',
+          entryJson: jsonPayload,
+          source: entry.source,
+          lookupCount: 1,
+          lastLookupAt: new Date(),
+        },
+      });
+    } catch (err) {
+      this.logger.warn(`persistToDbCache(${wordKey}) failed: ${String(err)}`);
+    }
   }
 
   private async fetchGeminiDictionary(

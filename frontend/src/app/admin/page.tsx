@@ -3,7 +3,7 @@
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, MessageSquare, Shield, Star, Trash2 } from "lucide-react";
+import { BookPlus, Database, Download, MessageSquare, Shield, Star, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { apiDelete, apiGet, apiPatch, apiPost, getApiBaseUrl } from "@/lib/api-client";
 import { ALL_IELTS_LEVELS } from "@/lib/curriculum-meta";
@@ -59,6 +59,27 @@ interface AdminFeedbackResponse {
   items: AdminFeedbackRow[];
 }
 
+interface AdminDictCacheRow {
+  id: string;
+  wordKey: string;
+  word: string;
+  phoneticUk: string;
+  partOfSpeech: string;
+  summaryVi: string;
+  cefrLevel: string;
+  source: string;
+  lookupCount: number;
+  lastLookupAt: string;
+}
+
+interface AdminDictCacheResponse {
+  summary: {
+    totalCached: number;
+    totalLookups: number;
+  };
+  items: AdminDictCacheRow[];
+}
+
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
   const qc = useQueryClient();
@@ -67,7 +88,12 @@ export default function AdminDashboardPage() {
   const [newWord, setNewWord] = useState("");
   const [newIpa, setNewIpa] = useState("");
   const [newMeaning, setNewMeaning] = useState("");
+  const [newPos, setNewPos] = useState("noun");
+  const [newCollocations, setNewCollocations] = useState("");
   const [newLevel, setNewLevel] = useState<IeltsLevel>("BAND_6");
+  const [vocabSearch, setVocabSearch] = useState("");
+  const [dictSearch, setDictSearch] = useState("");
+  const [promoteLevel, setPromoteLevel] = useState<IeltsLevel>("BAND_6");
   const [feedbackFilter, setFeedbackFilter] = useState<"ALL" | "NEW" | "REVIEWED" | "RESOLVED">("ALL");
   const [exportingFormat, setExportingFormat] = useState<"csv" | "json" | null>(null);
 
@@ -140,9 +166,48 @@ export default function AdminDashboardPage() {
   });
 
   const { data: vocabRes } = useQuery({
-    queryKey: ["admin-vocab"],
-    queryFn: () => apiGet<Vocabulary[]>("/admin/vocabulary", session?.accessToken),
+    queryKey: ["admin-vocab", vocabSearch],
+    queryFn: () => {
+      const qs = vocabSearch.trim()
+        ? `?q=${encodeURIComponent(vocabSearch.trim())}`
+        : "";
+      return apiGet<Vocabulary[]>(`/admin/vocabulary${qs}`, session?.accessToken);
+    },
     enabled: isAdmin,
+  });
+
+  const { data: dictCacheRes } = useQuery({
+    queryKey: ["admin-dict-cache", dictSearch],
+    queryFn: () => {
+      const qs = dictSearch.trim()
+        ? `?q=${encodeURIComponent(dictSearch.trim())}`
+        : "";
+      return apiGet<AdminDictCacheResponse>(
+        `/admin/dictionary-cache${qs}`,
+        session?.accessToken,
+      );
+    },
+    enabled: isAdmin,
+  });
+
+  const promoteDictMutation = useMutation({
+    mutationFn: ({ id, level }: { id: string; level: IeltsLevel }) =>
+      apiPost(
+        `/admin/dictionary-cache/${id}/promote`,
+        { level },
+        session?.accessToken,
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin-vocab"] });
+      void qc.invalidateQueries({ queryKey: ["admin-stats"] });
+    },
+  });
+
+  const deleteDictCacheMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiDelete(`/admin/dictionary-cache/${id}`, session?.accessToken),
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: ["admin-dict-cache"] }),
   });
 
   const togglePlanMutation = useMutation({
@@ -164,7 +229,9 @@ export default function AdminDashboardPage() {
         {
           word: newWord,
           phoneticUk: newIpa,
+          partOfSpeech: newPos,
           meaningVi: newMeaning,
+          collocations: newCollocations.trim() || undefined,
           level: newLevel,
         },
         session?.accessToken,
@@ -173,6 +240,7 @@ export default function AdminDashboardPage() {
       setNewWord("");
       setNewIpa("");
       setNewMeaning("");
+      setNewCollocations("");
       void qc.invalidateQueries({ queryKey: ["admin-vocab"] });
       void qc.invalidateQueries({ queryKey: ["admin-stats"] });
     },
@@ -233,7 +301,7 @@ export default function AdminDashboardPage() {
             <CardHeader>
               <CardTitle>Thêm nhanh Từ vựng IELTS</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-3 sm:grid-cols-5">
+            <CardContent className="grid gap-3 sm:grid-cols-3 lg:grid-cols-7">
               <Input
                 value={newWord}
                 onChange={(e) => setNewWord(e.target.value)}
@@ -244,10 +312,26 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setNewIpa(e.target.value)}
                 placeholder="IPA (VD: /ˈkætəlɪst/)"
               />
+              <select
+                value={newPos}
+                onChange={(e) => setNewPos(e.target.value)}
+                className="h-10 rounded-xl border-[1.5px] border-[#d5c7ad] bg-[#fffdf8] px-3 text-sm"
+              >
+                <option value="noun">noun</option>
+                <option value="verb">verb</option>
+                <option value="adjective">adjective</option>
+                <option value="adverb">adverb</option>
+                <option value="phrasal verb">phrasal verb</option>
+              </select>
               <Input
                 value={newMeaning}
                 onChange={(e) => setNewMeaning(e.target.value)}
                 placeholder="Nghĩa tiếng Việt"
+              />
+              <Input
+                value={newCollocations}
+                onChange={(e) => setNewCollocations(e.target.value)}
+                placeholder="Collocations (tùy chọn)"
               />
               <select
                 value={newLevel}
@@ -490,13 +574,118 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
 
+          {/* Persisted Dictionary Cache (Auto-saved from user lookups) */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2">
+                    <Database className="h-5 w-5 text-[#1f4e3d]" />
+                    Từ điển đã tự lưu lên Neon DB ({dictCacheRes?.data?.summary.totalCached ?? 0} từ)
+                    <Badge variant="green">
+                      {dictCacheRes?.data?.summary.totalLookups ?? 0} lượt tra
+                    </Badge>
+                  </CardTitle>
+                  <p className="text-xs text-[#556070]">
+                    Mọi từ người dùng tra trên /dictionary đều tự động lưu vào đây để phục vụ ~30ms và tiết kiệm quota AI. Bạn có thể bấm đưa thẳng từ hay vào kho giáo trình IELTS.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={dictSearch}
+                    onChange={(e) => setDictSearch(e.target.value)}
+                    placeholder="Lọc từ đã tra..."
+                    className="h-9 w-44 text-xs"
+                  />
+                  <select
+                    value={promoteLevel}
+                    onChange={(e) => setPromoteLevel(e.target.value as IeltsLevel)}
+                    className="h-9 rounded-xl border-[1.5px] border-[#d5c7ad] bg-[#fffdf8] px-2.5 text-xs font-semibold"
+                    title="Chọn Band khi đưa vào giáo trình"
+                  >
+                    {ALL_IELTS_LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        Đưa vào {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {(dictCacheRes?.data?.items ?? []).length === 0 ? (
+                <p className="rounded-xl bg-[#faf7f0] p-4 text-center text-xs text-[#556070]">
+                  Chưa có từ nào trong bộ nhớ đệm DB — hãy thử tra 1 từ bất kỳ trên trang Từ điển!
+                </p>
+              ) : (
+                <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+                  {(dictCacheRes?.data?.items ?? []).slice(0, 24).map((dc) => (
+                    <div
+                      key={dc.id}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-[#e4dac5] bg-[#faf7f0] p-3 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <strong className="text-[#10223d]">{dc.word}</strong>
+                          {dc.phoneticUk && (
+                            <span className="font-ipa text-[#8b2635]">{dc.phoneticUk}</span>
+                          )}
+                          <Badge variant="gold">{dc.lookupCount} lượt</Badge>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[#556070]">{dc.summaryVi}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={promoteDictMutation.isPending}
+                          onClick={() =>
+                            promoteDictMutation.mutate({
+                              id: dc.id,
+                              level: promoteLevel,
+                            })
+                          }
+                          className="rounded-lg p-1.5 text-[#1f4e3d] hover:bg-[#1f4e3d]/10 cursor-pointer"
+                          title={`Đưa vào Kho Từ vựng (${promoteLevel})`}
+                        >
+                          <BookPlus className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Xóa từ "${dc.word}" khỏi bộ nhớ đệm từ điển?`)) {
+                              deleteDictCacheMutation.mutate(dc.id);
+                            }
+                          }}
+                          className="rounded-lg p-1.5 text-[#8b2635] hover:bg-[#8b2635]/10 cursor-pointer"
+                          title="Xóa khỏi cache"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Recent Vocab */}
           <Card>
             <CardHeader>
-              <CardTitle>Kho Từ vựng gần nhất</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>
+                  Kho Từ vựng IELTS ({vocabRes?.data?.length ?? 0} kết quả)
+                </CardTitle>
+                <Input
+                  value={vocabSearch}
+                  onChange={(e) => setVocabSearch(e.target.value)}
+                  placeholder="Tìm nhanh trong kho từ..."
+                  className="h-9 w-56 text-xs"
+                />
+              </div>
             </CardHeader>
             <CardContent className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
-              {(vocabRes?.data ?? []).slice(0, 12).map((v) => (
+              {(vocabRes?.data ?? []).slice(0, 18).map((v) => (
                 <div
                   key={v.id}
                   className="flex items-center justify-between rounded-xl border border-[#e4dac5] bg-white p-2.5 text-xs"
@@ -508,8 +697,13 @@ export default function AdminDashboardPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => deleteVocabMutation.mutate(v.id)}
+                    onClick={() => {
+                      if (window.confirm(`Bạn chắc chắn muốn xóa từ "${v.word}" khỏi kho giáo trình?`)) {
+                        deleteVocabMutation.mutate(v.id);
+                      }
+                    }}
                     className="rounded-lg p-1.5 text-[#8b2635] hover:bg-[#8b2635]/10 cursor-pointer"
+                    title="Xóa từ vựng"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
