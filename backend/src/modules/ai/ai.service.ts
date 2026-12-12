@@ -872,11 +872,12 @@ Yêu cầu:
               ],
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 2500,
+                maxOutputTokens: 1800,
                 responseMimeType: 'application/json',
+                thinkingConfig: { thinkingLevel: 'MINIMAL' },
               },
             }),
-            signal: AbortSignal.timeout(35_000),
+            signal: AbortSignal.timeout(25_000),
           },
         );
         if (!res.ok) {
@@ -930,11 +931,12 @@ Yêu cầu:
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
               generationConfig: {
                 temperature: jsonMode ? 0.35 : 0.65,
-                maxOutputTokens: 2048,
+                maxOutputTokens: 1600,
+                thinkingConfig: { thinkingLevel: 'MINIMAL' },
                 ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
               },
             }),
-            signal: AbortSignal.timeout(30_000),
+            signal: AbortSignal.timeout(20_000),
           },
         );
         if (!res.ok) {

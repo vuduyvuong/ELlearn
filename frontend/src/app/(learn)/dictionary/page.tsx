@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
@@ -92,6 +92,39 @@ const SAMPLE_WORDS = [
 ];
 
 const HISTORY_STORAGE_KEY = "ellearn_dict_history_v1";
+const ENTRY_CACHE_KEY = "ellearn_dict_entries_v1";
+
+function loadCachedEntry(word: string): DictionaryEntry | undefined {
+  if (typeof window === "undefined" || !word.trim()) return undefined;
+  try {
+    const raw = window.localStorage.getItem(ENTRY_CACHE_KEY);
+    if (!raw) return undefined;
+    const map = JSON.parse(raw) as Record<string, DictionaryEntry>;
+    return map[word.trim().toLowerCase()];
+  } catch {
+    return undefined;
+  }
+}
+
+function saveCachedEntry(word: string, entry: DictionaryEntry) {
+  if (typeof window === "undefined" || !word.trim()) return;
+  try {
+    const raw = window.localStorage.getItem(ENTRY_CACHE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, DictionaryEntry>) : {};
+    const key = word.trim().toLowerCase();
+    delete map[key];
+    map[key] = entry;
+    const keys = Object.keys(map);
+    if (keys.length > 25) {
+      for (const oldKey of keys.slice(0, keys.length - 25)) {
+        delete map[oldKey];
+      }
+    }
+    window.localStorage.setItem(ENTRY_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota issues
+  }
+}
 
 function loadHistory(): string[] {
   if (typeof window === "undefined") return [];
@@ -138,12 +171,22 @@ function DictionaryInner() {
     error,
   } = useQuery({
     queryKey: ["dictionary-lookup", activeWord.toLowerCase()],
-    queryFn: () =>
-      apiGet<DictionaryEntry>(
+    queryFn: async () => {
+      const localHit = loadCachedEntry(activeWord);
+      if (localHit) {
+        return { data: localHit };
+      }
+      const fetched = await apiGet<DictionaryEntry>(
         `/search/dictionary?word=${encodeURIComponent(activeWord)}`,
-      ),
+      );
+      if (fetched?.data) {
+        saveCachedEntry(activeWord, fetched.data);
+      }
+      return fetched;
+    },
     enabled: activeWord.length > 0,
     staleTime: 30 * 60_000,
+    placeholderData: keepPreviousData,
     retry: 1,
   });
 

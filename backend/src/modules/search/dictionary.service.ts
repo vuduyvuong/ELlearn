@@ -326,12 +326,13 @@ Yêu cầu chất lượng:
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.25,
-                maxOutputTokens: 2500,
+                temperature: 0.2,
+                maxOutputTokens: 1600,
                 responseMimeType: 'application/json',
+                thinkingConfig: { thinkingLevel: 'MINIMAL' },
               },
             }),
-            signal: AbortSignal.timeout(25_000),
+            signal: AbortSignal.timeout(12_000),
           },
         );
         if (!res.ok) {
