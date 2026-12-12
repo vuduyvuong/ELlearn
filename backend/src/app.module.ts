@@ -9,6 +9,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { AudioModule } from './modules/audio/audio.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { FeedbackModule } from './modules/feedback/feedback.module';
 import { GrammarModule } from './modules/grammar/grammar.module';
 import { LessonsModule } from './modules/lessons/lessons.module';
 import { PhonicsModule } from './modules/phonics/phonics.module';
@@ -44,6 +45,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AiModule,
     AudioModule,
     BillingModule,
+    FeedbackModule,
   ],
   controllers: [AppController],
   providers: [AppService],

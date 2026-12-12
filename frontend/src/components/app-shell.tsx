@@ -19,6 +19,7 @@ import {
   Layers,
   LogOut,
   Menu,
+  MessageSquarePlus,
   PenLine,
   Search,
   Settings,
@@ -115,6 +116,13 @@ const MAIN_NAV: NavItem[] = [
     mobileLabel: "Đề thi",
     icon: ClipboardCheck,
     prefixes: ["/ielts", "/quiz"],
+  },
+  {
+    href: "/contact",
+    label: "Góp ý & Báo lỗi",
+    mobileLabel: "Góp ý",
+    icon: MessageSquarePlus,
+    prefixes: ["/contact"],
   },
   {
     href: "/donate",

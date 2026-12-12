@@ -3,9 +3,9 @@
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Shield, Trash2 } from "lucide-react";
+import { Download, MessageSquare, Shield, Star, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
+import { apiDelete, apiGet, apiPatch, apiPost, getApiBaseUrl } from "@/lib/api-client";
 import { ALL_IELTS_LEVELS } from "@/lib/curriculum-meta";
 import { EditorialSectionHeader } from "@/components/english/OxfordMotifs";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +36,29 @@ interface AdminUserRow {
   ieltsLevel: IeltsLevel;
 }
 
+interface AdminFeedbackRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  category: string;
+  rating: number | null;
+  pageUrl: string | null;
+  message: string;
+  status: "NEW" | "REVIEWED" | "RESOLVED";
+  adminNote: string | null;
+  createdAt: string;
+  user?: { id: string; email: string; name: string | null } | null;
+}
+
+interface AdminFeedbackResponse {
+  summary: {
+    total: number;
+    newCount: number;
+    avgRating: number | null;
+  };
+  items: AdminFeedbackRow[];
+}
+
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
   const qc = useQueryClient();
@@ -45,12 +68,70 @@ export default function AdminDashboardPage() {
   const [newIpa, setNewIpa] = useState("");
   const [newMeaning, setNewMeaning] = useState("");
   const [newLevel, setNewLevel] = useState<IeltsLevel>("BAND_6");
+  const [feedbackFilter, setFeedbackFilter] = useState<"ALL" | "NEW" | "REVIEWED" | "RESOLVED">("ALL");
+  const [exportingFormat, setExportingFormat] = useState<"csv" | "json" | null>(null);
 
   const { data: statsRes } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: () => apiGet<AdminStats>("/admin/stats", session?.accessToken),
     enabled: isAdmin,
   });
+
+  const { data: feedbackRes } = useQuery({
+    queryKey: ["admin-feedback", feedbackFilter],
+    queryFn: () => {
+      const qs = feedbackFilter === "ALL" ? "" : `?status=${feedbackFilter}`;
+      return apiGet<AdminFeedbackResponse>(
+        `/admin/feedback${qs}`,
+        session?.accessToken,
+      );
+    },
+    enabled: isAdmin,
+  });
+
+  const updateFeedbackMutation = useMutation({
+    mutationFn: ({
+      id,
+      status,
+    }: {
+      id: string;
+      status: "NEW" | "REVIEWED" | "RESOLVED";
+    }) => apiPatch(`/admin/feedback/${id}`, { status }, session?.accessToken),
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: ["admin-feedback"] }),
+  });
+
+  const deleteFeedbackMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiDelete(`/admin/feedback/${id}`, session?.accessToken),
+    onSuccess: () =>
+      void qc.invalidateQueries({ queryKey: ["admin-feedback"] }),
+  });
+
+  const handleDownloadFeedback = async (format: "csv" | "json") => {
+    if (!session?.accessToken || exportingFormat) return;
+    setExportingFormat(format);
+    try {
+      const base = getApiBaseUrl();
+      const qs = new URLSearchParams({ format });
+      if (feedbackFilter !== "ALL") qs.set("status", feedbackFilter);
+      const res = await fetch(`${base}/admin/feedback/export?${qs.toString()}`, {
+        headers: { Authorization: `Bearer ${session.accessToken}` },
+      });
+      if (!res.ok) throw new Error("Không thể xuất file feedback");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ellearn-feedback-${new Date().toISOString().slice(0, 10)}.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExportingFormat(null);
+    }
+  };
 
   const { data: usersRes } = useQuery({
     queryKey: ["admin-users"],
@@ -185,6 +266,175 @@ export default function AdminDashboardPage() {
               >
                 Thêm từ
               </Button>
+            </CardContent>
+          </Card>
+
+          {/* User Feedback Section + File Export */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <CardTitle className="flex items-center gap-2">
+                    <MessageSquare className="h-5 w-5 text-[#1b365d]" />
+                    Feedback từ người dùng ({feedbackRes?.data?.summary.total ?? 0})
+                    {(feedbackRes?.data?.summary.newCount ?? 0) > 0 && (
+                      <Badge variant="burgundy">
+                        {feedbackRes?.data?.summary.newCount} mới
+                      </Badge>
+                    )}
+                    {feedbackRes?.data?.summary.avgRating && (
+                      <Badge variant="gold">
+                        ★ {feedbackRes.data.summary.avgRating}/5
+                      </Badge>
+                    )}
+                  </CardTitle>
+                  <p className="text-xs text-[#556070]">
+                    Xem phản hồi người dùng gửi từ trang Góp ý và tải file Excel (.csv) hoặc JSON về máy.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="emerald"
+                    size="sm"
+                    disabled={exportingFormat !== null}
+                    onClick={() => void handleDownloadFeedback("csv")}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    {exportingFormat === "csv" ? "Đang tải..." : "Tải Excel (.csv)"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={exportingFormat !== null}
+                    onClick={() => void handleDownloadFeedback("json")}
+                  >
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    {exportingFormat === "json" ? "Đang tải..." : "Tải JSON (.json)"}
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { key: "ALL", label: "Tất cả" },
+                    { key: "NEW", label: "Mới" },
+                    { key: "REVIEWED", label: "Đã xem" },
+                    { key: "RESOLVED", label: "Đã xử lý" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setFeedbackFilter(f.key)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                      feedbackFilter === f.key
+                        ? "border-[#1b365d] bg-[#1b365d] text-white"
+                        : "border-[#d5c7ad] bg-[#faf7f0] text-[#556070]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              {(feedbackRes?.data?.items ?? []).length === 0 ? (
+                <p className="rounded-xl bg-[#faf7f0] p-4 text-center text-xs text-[#556070]">
+                  Chưa có góp ý nào trong mục này.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {(feedbackRes?.data?.items ?? []).map((fb) => (
+                    <div
+                      key={fb.id}
+                      className="rounded-xl border border-[#e4dac5] bg-[#faf7f0] p-3.5 text-xs space-y-2"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="navy">{fb.category}</Badge>
+                          <Badge
+                            variant={
+                              fb.status === "RESOLVED"
+                                ? "green"
+                                : fb.status === "REVIEWED"
+                                  ? "teal"
+                                  : "burgundy"
+                            }
+                          >
+                            {fb.status}
+                          </Badge>
+                          {fb.rating && (
+                            <span className="inline-flex items-center gap-0.5 font-bold text-[#a67c2e]">
+                              <Star className="h-3.5 w-3.5 fill-[#d5a12a]" />
+                              {fb.rating}/5
+                            </span>
+                          )}
+                          <span className="font-bold text-[#10223d]">
+                            {fb.name || fb.user?.name || "Khách"}
+                          </span>
+                          {(fb.email || fb.user?.email) && (
+                            <span className="text-[#556070]">
+                              ({fb.email || fb.user?.email})
+                            </span>
+                          )}
+                          <span className="text-[#7c8594]">
+                            · {new Date(fb.createdAt).toLocaleString("vi-VN")}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {fb.status !== "REVIEWED" && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                updateFeedbackMutation.mutate({
+                                  id: fb.id,
+                                  status: "REVIEWED",
+                                })
+                              }
+                            >
+                              Đã xem
+                            </Button>
+                          )}
+                          {fb.status !== "RESOLVED" && (
+                            <Button
+                              type="button"
+                              variant="emerald"
+                              size="sm"
+                              onClick={() =>
+                                updateFeedbackMutation.mutate({
+                                  id: fb.id,
+                                  status: "RESOLVED",
+                                })
+                              }
+                            >
+                              Đã xử lý
+                            </Button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => deleteFeedbackMutation.mutate(fb.id)}
+                            className="rounded-lg p-1.5 text-[#8b2635] hover:bg-[#8b2635]/10 cursor-pointer"
+                            title="Xóa góp ý"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="whitespace-pre-line rounded-lg bg-white p-2.5 text-sm text-[#162032]">
+                        {fb.message}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
