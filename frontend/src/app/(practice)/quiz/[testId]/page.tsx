@@ -108,11 +108,12 @@ export default function QuizRunnerPage() {
                           setAnswers((prev) => ({ ...prev, [q.id]: opt }))
                         }
                         className={cn(
-                          "rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition cursor-pointer",
+                          "flex items-center justify-between gap-2 rounded-xl border-[1.5px] px-3.5 py-2.5 text-left text-xs font-semibold transition cursor-pointer",
                           !r &&
                             (picked
                               ? "border-[#1b365d] bg-[#1b365d]/12 text-[#1b365d]"
                               : "border-[#d5c7ad] bg-[#fffdf8] hover:border-[#1b365d]"),
+                          r && !isRight && !picked && "border-[#e4dac5] bg-[#faf7f0] text-[#556070]",
                           isRight && "border-[#1f4e3d] bg-[#1f4e3d]/15 text-[#1f4e3d]",
                           r &&
                             picked &&
@@ -120,7 +121,17 @@ export default function QuizRunnerPage() {
                             "border-[#8b2635] bg-[#8b2635]/12 text-[#8b2635]",
                         )}
                       >
-                        {opt}
+                        <span>{opt}</span>
+                        {r && isRight && (
+                          <span className="shrink-0 rounded-full bg-[#1f4e3d] px-2 py-0.5 text-[10px] font-bold text-[#fffdf8]">
+                            {picked ? "Bạn chọn · Đúng" : "Đáp án đúng"}
+                          </span>
+                        )}
+                        {r && picked && !r.isCorrect && (
+                          <span className="shrink-0 rounded-full bg-[#8b2635] px-2 py-0.5 text-[10px] font-bold text-[#fffdf8]">
+                            Bạn chọn
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -141,7 +152,11 @@ export default function QuizRunnerPage() {
                     )}
                     <div>
                       <strong>
-                        {r.isCorrect ? "Chính xác! " : `Đáp án đúng: ${r.correctAnswer}. `}
+                        {r.isCorrect
+                          ? "Chính xác! "
+                          : !r.selected
+                            ? `Bạn chưa chọn đáp án — Đáp án đúng: ${r.correctAnswer}. `
+                            : `Bạn chọn "${r.selected}" — Đáp án đúng: ${r.correctAnswer}. `}
                       </strong>
                       {r.explanation}
                     </div>
@@ -171,7 +186,9 @@ export default function QuizRunnerPage() {
             disabled={!session?.accessToken || submitMutation.isPending}
             onClick={() => submitMutation.mutate()}
           >
-            {submitMutation.isPending ? "Đang chấm bài..." : "Nộp bài & Chấm điểm ngay"}
+            {submitMutation.isPending
+              ? "Đang chấm bài..."
+              : `Nộp bài & Chấm điểm ngay (${Object.keys(answers).length}/${test.questions.length} câu đã chọn)`}
           </Button>
         </div>
       )}
