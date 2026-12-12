@@ -6,6 +6,28 @@ import { getApiBaseUrlForPath } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 let activeAudio: HTMLAudioElement | null = null;
+const audioBlobCache = new Map<string, string>();
+const MAX_AUDIO_CACHE = 100;
+
+function getCachedAudioUrl(key: string): string | undefined {
+  const existing = audioBlobCache.get(key);
+  if (!existing) return undefined;
+  audioBlobCache.delete(key);
+  audioBlobCache.set(key, existing);
+  return existing;
+}
+
+function setCachedAudioUrl(key: string, url: string) {
+  if (audioBlobCache.size >= MAX_AUDIO_CACHE) {
+    const oldestKey = audioBlobCache.keys().next().value;
+    if (oldestKey) {
+      const oldestUrl = audioBlobCache.get(oldestKey);
+      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+      audioBlobCache.delete(oldestKey);
+    }
+  }
+  audioBlobCache.set(key, url);
+}
 
 export function speakEnglishFallback(
   text: string,
@@ -48,6 +70,17 @@ export function SpeakButton({
         activeAudio.pause();
         activeAudio = null;
       }
+      const cacheKey = `${accent}:${gender}:${text.trim()}`;
+      const cachedUrl = getCachedAudioUrl(cacheKey);
+      if (cachedUrl) {
+        const audio = new Audio(cachedUrl);
+        audio.playbackRate = rate;
+        activeAudio = audio;
+        await audio.play();
+        setLoading(false);
+        return;
+      }
+
       const audioBase = getApiBaseUrlForPath("/audio/tts");
       const url = `${audioBase}/audio/tts?text=${encodeURIComponent(text)}&lang=${encodeURIComponent(accent)}&gender=${gender}`;
       const res = await fetch(url);
@@ -55,10 +88,10 @@ export function SpeakButton({
         const blob = await res.blob();
         if (blob.size > 200) {
           const objUrl = URL.createObjectURL(blob);
+          setCachedAudioUrl(cacheKey, objUrl);
           const audio = new Audio(objUrl);
           audio.playbackRate = rate;
           activeAudio = audio;
-          audio.onended = () => URL.revokeObjectURL(objUrl);
           await audio.play();
           setLoading(false);
           return;

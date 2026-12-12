@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useFlashcardStore } from "@/stores/flashcard-store";
-import type { AiListeningExercise, IeltsLevel, SrsCard } from "@/types";
+import type { AiListeningExercise, IeltsLevel, SrsCard, Vocabulary } from "@/types";
 import { cn } from "@/lib/utils";
 
 function FlashcardStudioInner() {
@@ -48,7 +48,9 @@ function FlashcardStudioInner() {
   // Dictation state
   const [dictInput, setDictInput] = useState("");
   const [dictRate, setDictRate] = useState(1);
+  const [dictIndex, setDictIndex] = useState(0);
   const [dictFeedback, setDictFeedback] = useState<string | null>(null);
+  const [showDictHint, setShowDictHint] = useState(false);
 
   // AI Listening state
   const [listenTopic, setListenTopic] = useState("Sustainable Urban Transport");
@@ -63,6 +65,12 @@ function FlashcardStudioInner() {
     enabled: Boolean(session?.accessToken),
   });
 
+  const { data: dictVocabRes, isLoading: dictVocabLoading } = useQuery({
+    queryKey: ["dictation-vocab", level],
+    queryFn: () => apiGet<Vocabulary[]>(`/vocabulary?level=${level}&limit=30`),
+    enabled: tab === "audio",
+  });
+
   useEffect(() => {
     if (dueRes?.data) {
       setCards(dueRes.data);
@@ -74,6 +82,14 @@ function FlashcardStudioInner() {
   }, [dueRes?.data, setCards]);
 
   const currentCard = cards[index];
+  const dictationPool: Vocabulary[] =
+    cards.length > 0
+      ? cards.map((c) => c.vocabulary)
+      : (dictVocabRes?.data ?? []);
+  const currentDictation =
+    dictationPool.length > 0
+      ? dictationPool[dictIndex % dictationPool.length]
+      : undefined;
 
   const handleRate = async (quality: 0 | 3 | 4 | 5) => {
     if (!currentCard) return;
@@ -108,7 +124,7 @@ function FlashcardStudioInner() {
   });
 
   const checkDictation = () => {
-    const target = currentCard?.vocabulary.exampleEn || currentCard?.vocabulary.word || "";
+    const target = currentDictation?.exampleEn || currentDictation?.word || "";
     if (!target) return;
     const clean = (s: string) =>
       s.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
@@ -309,38 +325,68 @@ function FlashcardStudioInner() {
       ) : tab === "audio" ? (
         <Card className="mx-auto max-w-2xl">
           <CardHeader>
-            <CardTitle>Studio Nghe & Chép Chính Tả (Dictation)</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>Studio Nghe &amp; Chép Chính Tả (Dictation)</CardTitle>
+              {dictationPool.length > 0 && (
+                <Badge variant="teal">
+                  Câu {(dictIndex % dictationPool.length) + 1} / {dictationPool.length} ·{" "}
+                  {IELTS_LEVEL_INFO[level].shortLabel}
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-[#556070]">
               Nghe câu ví dụ chuẩn IELTS ở tốc độ 0.75x / 1.0x / 1.15x và gõ chính xác từng từ.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {[0.75, 1, 1.15].map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setDictRate(r)}
-                  className={cn(
-                    "rounded-lg border px-3 py-1 text-xs font-bold cursor-pointer",
-                    dictRate === r
-                      ? "border-[#1b365d] bg-[#1b365d] text-white"
-                      : "border-[#d5c7ad] bg-[#f7f4ec] text-[#556070]",
-                  )}
-                >
-                  {r}x
-                </button>
-              ))}
-              {currentCard && (
-                <SpeakButton
-                  text={currentCard.vocabulary.exampleEn || currentCard.vocabulary.word}
-                  accent={accent}
-                  rate={dictRate}
-                  label="Phát câu nghe"
-                  size="md"
-                />
-              )}
-            </div>
+            {dictVocabLoading && !currentDictation ? (
+              <div className="h-24 animate-pulse rounded-xl bg-[#efe7d6]" />
+            ) : currentDictation ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[0.75, 1, 1.15].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setDictRate(r)}
+                      className={cn(
+                        "rounded-lg border px-3 py-1 text-xs font-bold cursor-pointer",
+                        dictRate === r
+                          ? "border-[#1b365d] bg-[#1b365d] text-white"
+                          : "border-[#d5c7ad] bg-[#f7f4ec] text-[#556070]",
+                      )}
+                    >
+                      {r}x
+                    </button>
+                  ))}
+                  <SpeakButton
+                    text={currentDictation.exampleEn || currentDictation.word}
+                    accent={accent}
+                    rate={dictRate}
+                    label="Phát câu nghe"
+                    size="md"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowDictHint((v) => !v)}
+                  >
+                    {showDictHint ? "Ẩn gợi ý" : "Gợi ý nghĩa"}
+                  </Button>
+                </div>
+                {showDictHint && (
+                  <p className="rounded-xl border border-[#e4dac5] bg-[#faf7f0] px-3 py-2 text-xs text-[#556070]">
+                    <strong>Từ khóa:</strong> {currentDictation.word} ({currentDictation.phoneticUk}) —{" "}
+                    {currentDictation.exampleVi || currentDictation.meaningVi}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="rounded-xl bg-[#faf7f0] p-3 text-xs text-[#556070]">
+                Không tải được câu ví dụ cho cấp độ này. Hãy thử đổi sang Band khác nhé.
+              </p>
+            )}
             <textarea
               rows={3}
               value={dictInput}
@@ -349,13 +395,18 @@ function FlashcardStudioInner() {
               className="w-full rounded-xl border-[1.5px] border-[#d5c7ad] bg-[#fffdf8] p-3 text-sm focus:border-[#1b365d] focus:outline-none"
             />
             <div className="flex gap-2">
-              <Button onClick={checkDictation}>Kiểm tra chính tả</Button>
+              <Button onClick={checkDictation} disabled={!currentDictation}>
+                Kiểm tra chính tả
+              </Button>
               <Button
                 variant="outline"
+                disabled={dictationPool.length === 0}
                 onClick={() => {
                   setDictInput("");
                   setDictFeedback(null);
-                  next();
+                  setShowDictHint(false);
+                  setDictIndex((prev) => prev + 1);
+                  if (cards.length > 0) next();
                 }}
               >
                 Câu tiếp theo

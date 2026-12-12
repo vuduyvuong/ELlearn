@@ -35,7 +35,11 @@ export function isDirectBypassPath(path: string): boolean {
 }
 
 export function getApiBaseUrl(): string {
-  if (typeof window !== "undefined") return "/api";
+  if (typeof window !== "undefined") {
+    // Route browser API calls directly to Singapore Render backend when configured,
+    // avoiding extra Vietnam -> Vercel US -> Render Singapore proxy round-trips.
+    return DIRECT_API_BASE_URL || "/api";
+  }
   return SERVER_API_BASE_URL;
 }
 
