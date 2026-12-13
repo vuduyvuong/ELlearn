@@ -211,8 +211,8 @@ function DictionaryInner() {
     <div className="space-y-6">
       <EditorialSectionHeader
         eyebrow="Oxford–Cambridge Bilingual Dictionary · AI Enriched"
-        title="Từ điển Tra từ Anh–Việt Chuyên sâu"
-        subtitle="Tra bất kỳ từ vựng hoặc cụm động từ tiếng Anh nào: đầy đủ phiên âm UK/US, phân loại từ, cấu trúc cách dùng, collocations và sắc thái các từ đồng nghĩa."
+        title="Từ điển Tra từ Anh–Việt & Việt–Anh Chuyên sâu"
+        subtitle="Tra bất kỳ từ tiếng Anh hoặc tiếng Việt nào (VD: due, mitigate, hoa mai): tự động dịch chuẩn, đầy đủ phiên âm UK/US thật, loại từ, cách dùng, collocations và sắc thái từ đồng nghĩa."
         sealText="DICT"
       />
 

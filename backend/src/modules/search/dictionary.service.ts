@@ -319,12 +319,20 @@ export class DictionaryService {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) return null;
 
-    const prompt = `Bạn là nhà biên soạn từ điển Oxford/Cambridge Anh–Việt chuyên sâu cho người Việt luyện thi IELTS.
-Hãy tra cứu từ hoặc cụm từ tiếng Anh: "${word}".
+    const prompt = `Bạn là nhà biên soạn từ điển Oxford/Cambridge song ngữ Anh–Việt & Việt–Anh chuyên sâu cho người Việt luyện thi IELTS.
+Người dùng vừa nhập từ/cụm từ: "${word}".
 ${dbHint ? `Gợi ý học liệu sẵn có: ${dbHint}\n` : ''}
-Trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm markdown, không giải thích ngoài JSON) theo đúng cấu trúc sau:
+QUY TẮC XỬ LÝ NGÔN NGỮ ĐẦU VÀO (RẤT QUAN TRỌNG):
+- Nếu "${word}" là **tiếng Việt** (ví dụ: "Hoa mai", "kiên cường", "ô nhiễm môi trường"):
+  + Tự động dịch sang **từ/cụm từ tiếng Anh chuẩn xác, tự nhiên nhất** (ví dụ "Hoa mai" → "apricot blossom", "kiên cường" → "resilient").
+  + Đặt từ tiếng Anh đó vào trường "word", đặt phiên âm IPA Anh–Anh / Anh–Mỹ THẬT của từ tiếng Anh đó vào "phoneticUk" và "phoneticUs" (TUYỆT ĐỐI KHÔNG bịa phiên âm IPA cho chữ tiếng Việt!).
+  + Ghi rõ nghĩa tiếng Việt gốc ở "summaryVi" (ví dụ: "Hoa mai — loài hoa vàng nở dịp Tết ở miền Nam Việt Nam").
+- Nếu "${word}" là **tiếng Anh** (ví dụ: "due", "mitigate", "carry out"):
+  + Chuẩn hóa chữ thường tự nhiên ở "word" (trừ danh từ riêng), cung cấp đầy đủ phiên âm IPA UK/US thật.
+
+Trả về DUY NHẤT một đối tượng JSON hợp lệ (không markdown, không văn bản ngoài JSON) theo đúng cấu trúc:
 {
-  "word": "${word}",
+  "word": "từ tiếng Anh chuẩn",
   "phoneticUk": "/.../",
   "phoneticUs": "/.../",
   "cefrLevel": "A1|A2|B1|B2|C1|C2",
@@ -332,13 +340,13 @@ Trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm markdo
   "summaryVi": "Nghĩa tiếng Việt cốt lõi ngắn gọn (1 câu)",
   "meanings": [
     {
-      "partOfSpeech": "noun|verb|adjective|adverb|phrasal verb|idiom",
-      "partOfSpeechVi": "Danh từ|Động từ|Tính từ|Trạng từ|Cụm động từ|Thành ngữ",
+      "partOfSpeech": "noun|verb|adjective|adverb|preposition|phrasal verb|idiom",
+      "partOfSpeechVi": "Danh từ|Động từ|Tính từ|Trạng từ|Giới từ|Cụm động từ|Thành ngữ",
       "definitions": [
         {
           "meaningVi": "Nghĩa tiếng Việt rõ ràng",
           "definitionEn": "Định nghĩa Anh-Anh ngắn gọn chuẩn Oxford",
-          "usagePattern": "Cấu trúc & cách dùng cụ thể (VD: mitigate + N / be resilient to + N / thường dùng trong Academic Writing)",
+          "usagePattern": "Cấu trúc & cách dùng cụ thể (VD: due to + N, be due to + V, mitigate + N)",
           "register": "Formal / Academic / Neutral / Informal",
           "exampleEn": "Câu ví dụ tiếng Anh chuẩn IELTS tự nhiên",
           "exampleVi": "Dịch tiếng Việt tự nhiên của câu ví dụ"
@@ -348,20 +356,20 @@ Trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm markdo
   ],
   "synonyms": [
     {
-      "word": "từ đồng nghĩa",
+      "word": "từ đồng nghĩa tiếng Anh",
       "nuanceVi": "Phân biệt sắc thái ngắn gọn so với từ gốc",
       "level": "B2|C1|C2"
     }
   ],
   "antonyms": [
     {
-      "word": "từ trái nghĩa",
+      "word": "từ trái nghĩa tiếng Anh",
       "meaningVi": "Nghĩa ngắn gọn"
     }
   ],
   "collocations": [
     {
-      "phrase": "cụm từ hay đi kèm",
+      "phrase": "cụm từ tiếng Anh hay đi kèm",
       "meaningVi": "Nghĩa cụm từ"
     }
   ],
@@ -375,10 +383,9 @@ Trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm markdo
   "commonMistakesVi": "1-2 câu ngắn về lỗi sai người Việt hay gặp về giới từ, loại từ hoặc ngữ cảnh dùng từ này."
 }
 
-Yêu cầu chất lượng:
-- Liệt kê ĐẦY ĐỦ các loại từ phổ biến của "${word}" (nếu từ vừa là danh từ vừa là động từ thì có cả 2 nhóm trong "meanings", mỗi nhóm 1-3 nghĩa chính).
-- Mục "usagePattern" phải nêu rõ cấu trúc ngữ pháp + giới từ đi kèm (nếu có) và bối cảnh dùng.
-- Cung cấp 4-6 "synonyms" chất lượng (kèm sắc thái khác nhau), 2-4 "antonyms" (nếu có), 4-6 "collocations" tự nhiên, và 3-5 "wordFamily".`;
+Yêu cầu ngắn gọn để không bị cắt JSON:
+- Tối đa 3 loại từ phổ biến nhất trong "meanings", mỗi loại từ 1-2 nghĩa chính.
+- Cung cấp 3-5 "synonyms", 1-3 "antonyms" (nếu có), 3-5 "collocations", 2-4 "wordFamily".`;
 
     const models = Array.from(
       new Set([
@@ -401,12 +408,12 @@ Yêu cầu chất lượng:
               contents: [{ role: 'user', parts: [{ text: prompt }] }],
               generationConfig: {
                 temperature: 0.2,
-                maxOutputTokens: 1600,
+                maxOutputTokens: 2400,
                 responseMimeType: 'application/json',
                 thinkingConfig: { thinkingLevel: 'MINIMAL' },
               },
             }),
-            signal: AbortSignal.timeout(12_000),
+            signal: AbortSignal.timeout(18_000),
           },
         );
         if (!res.ok) {
@@ -511,7 +518,7 @@ Yêu cầu chất lượng:
   ): Promise<Omit<DictionaryEntry, 'source' | 'curriculumMatch'> | null> {
     try {
       const res = await fetch(
-        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`,
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.trim().toLowerCase())}`,
         { signal: AbortSignal.timeout(8_000) },
       );
       if (!res.ok) return null;
