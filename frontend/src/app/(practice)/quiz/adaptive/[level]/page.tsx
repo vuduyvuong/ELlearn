@@ -249,9 +249,15 @@ export default function AdaptiveQuizPage() {
                   className="rounded-xl border border-[#e4dac5] bg-[#faf7f0] p-3.5 text-xs"
                 >
                   <p className="font-bold text-[#10223d]">{t.label}</p>
-                  <p className="mt-1 text-lg font-bold text-[#1b365d]">
-                    {t.correct} / {t.total} đúng
-                  </p>
+                  {t.total === 0 ? (
+                    <p className="mt-1 text-sm font-semibold text-[#556070]">
+                      Chưa cần kiểm tra (0 câu)
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-lg font-bold text-[#1b365d]">
+                      {t.correct} / {t.total} đúng
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

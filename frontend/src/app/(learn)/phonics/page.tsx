@@ -117,7 +117,7 @@ export default function PhonicsStudioPage() {
             size="sm"
             onClick={() => setAccent((a) => (a === "en-GB" ? "en-US" : "en-GB"))}
           >
-            Giọng nghe: {accent === "en-GB" ? "🇬🇧 Anh-Anh (UK)" : "🇺🇸 Anh-Mỹ (US)"}
+            Giọng nghe: {accent === "en-GB" ? "Anh-Anh (UK)" : "Anh-Mỹ (US)"}
           </Button>
         }
       />
@@ -153,12 +153,12 @@ export default function PhonicsStudioPage() {
         </div>
 
         {mode !== "quiz" && (
-          <div className="relative min-w-[230px]">
+          <div className="relative min-w-[260px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#7c8594]" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Lọc nhanh âm IPA, gốc từ, cụm động từ..."
+              placeholder="Lọc âm IPA, gốc từ, phrasal verb..."
               className="pl-9"
             />
           </div>
@@ -196,7 +196,23 @@ export default function PhonicsStudioPage() {
                 </p>
               </CardHeader>
               <CardContent className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
-                {ipaList.map((item) => {
+                {ipaList.length === 0 ? (
+                  <div className="col-span-full space-y-2 py-8 text-center">
+                    <p className="text-sm font-bold text-[#10223d]">
+                      Không tìm thấy âm IPA phù hợp{q.trim() ? ` với "${q.trim()}"` : ""}
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setQ("");
+                        setIpaCat("ALL");
+                      }}
+                    >
+                      Xóa bộ lọc
+                    </Button>
+                  </div>
+                ) : ipaList.map((item) => {
                   const selected = activeIpa?.id === item.id;
                   const tone =
                     item.category === "MONOPHTHONG"
@@ -344,6 +360,18 @@ export default function PhonicsStudioPage() {
 
       {/* MODE 2: 30 LATIN & GREEK WORD ROOTS */}
       {mode === "roots" && (
+        roots.length === 0 ? (
+          <Card>
+            <CardContent className="space-y-3 py-10 text-center">
+              <p className="font-editorial text-lg font-bold text-[#10223d]">
+                Không tìm thấy gốc từ phù hợp{q.trim() ? ` với "${q.trim()}"` : ""}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setQ("")}>
+                Xóa bộ lọc
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {roots.map((r) => (
             <Card key={r.id} className="border-b-[#1b365d]">
@@ -388,10 +416,23 @@ export default function PhonicsStudioPage() {
             </Card>
           ))}
         </div>
+        )
       )}
 
       {/* MODE 3: 40 PHRASAL VERBS & ACADEMIC SYNONYMS */}
       {mode === "phrasals" && (
+        phrasals.length === 0 ? (
+          <Card>
+            <CardContent className="space-y-3 py-10 text-center">
+              <p className="font-editorial text-lg font-bold text-[#10223d]">
+                Không tìm thấy Phrasal Verb phù hợp{q.trim() ? ` với "${q.trim()}"` : ""}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setQ("")}>
+                Xóa bộ lọc
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {phrasals.map((pv) => (
             <Card key={pv.id} className="border-b-[#1f4e3d]">
@@ -440,6 +481,7 @@ export default function PhonicsStudioPage() {
             </Card>
           ))}
         </div>
+        )
       )}
 
       {/* MODE 4: QUICK PHRASAL -> ACADEMIC SYNONYM QUIZ */}

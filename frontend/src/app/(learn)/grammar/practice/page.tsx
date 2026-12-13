@@ -28,7 +28,9 @@ function GrammarPracticeInner() {
   const { data: res, isLoading } = useQuery({
     queryKey: ["grammar-exercises", level, grammarId],
     queryFn: () => {
-      const qs = new URLSearchParams({ limit: "30" });
+      const qs = new URLSearchParams({
+        limit: grammarId ? "30" : level === "ALL" ? "150" : "50",
+      });
       if (grammarId) qs.set("grammarId", grammarId);
       else if (level !== "ALL") qs.set("level", level);
       return apiGet<GrammarExercise[]>(`/grammar/exercises?${qs.toString()}`);
@@ -36,8 +38,12 @@ function GrammarPracticeInner() {
   });
 
   const exercises = res?.data ?? [];
-  const answeredCount = Object.keys(results).length;
-  const correctCount = Object.values(results).filter((r) => r.isCorrect).length;
+  const exerciseIdSet = new Set(exercises.map((e) => e.id));
+  const visibleResults = Object.entries(results).filter(([id]) =>
+    exerciseIdSet.has(id),
+  );
+  const answeredCount = visibleResults.length;
+  const correctCount = visibleResults.filter(([, r]) => r.isCorrect).length;
 
   const pickOption = async (exId: string, option: string) => {
     try {

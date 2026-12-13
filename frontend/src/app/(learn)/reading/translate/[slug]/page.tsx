@@ -77,7 +77,7 @@ export default function TranslationStudioPage() {
       <Card className="bg-gradient-to-r from-[#1b365d] to-[#132847] text-[#fffdf8]">
         <CardHeader>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="gold">{IELTS_LEVEL_INFO[setData.level].shortLabel}</Badge>
+            <Badge variant="hero-gold">{IELTS_LEVEL_INFO[setData.level].shortLabel}</Badge>
             <Badge variant="default">{setData.topic}</Badge>
           </div>
           <CardTitle className="mt-1 text-2xl text-white">{setData.title}</CardTitle>

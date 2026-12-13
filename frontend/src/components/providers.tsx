@@ -29,7 +29,7 @@ function OfflinePwaSync() {
         });
         void queryClient.prefetchQuery({
           queryKey: ["vocabulary-list", "ALL", ""],
-          queryFn: () => apiGet("/vocabulary?limit=80"),
+          queryFn: () => apiGet("/vocabulary?limit=250"),
           staleTime: 10 * 60_000,
         });
       }, 900);

@@ -24,7 +24,7 @@ export class VocabularyService {
     const { page, limit, skip } = parsePagination(
       params.page,
       params.limit,
-      100,
+      300,
       32,
     );
     const q = params.q?.trim();

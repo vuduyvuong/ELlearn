@@ -95,6 +95,29 @@ export default function GrammarPage() {
             <div key={i} className="h-52 animate-pulse rounded-2xl bg-[#efe7d6]" />
           ))}
         </div>
+      ) : items.length === 0 ? (
+        <Card>
+          <CardContent className="space-y-3 py-10 text-center">
+            <p className="font-editorial text-lg font-bold text-[#10223d]">
+              Không tìm thấy mẫu ngữ pháp phù hợp{q.trim() ? ` với "${q.trim()}"` : ""}
+            </p>
+            <p className="text-xs text-[#556070]">
+              Thử đổi sang bộ lọc &ldquo;Tất cả&rdquo; hoặc xóa từ khóa tìm kiếm.
+            </p>
+            <div className="flex justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setQ("");
+                  setLevel("ALL");
+                }}
+              >
+                Xóa bộ lọc
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-4">
           {items.map((g) => (

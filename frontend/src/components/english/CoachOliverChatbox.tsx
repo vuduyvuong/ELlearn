@@ -366,7 +366,7 @@ export function CoachOliverChatbox({
             onClick={() => setAccent((a) => (a === "en-GB" ? "en-US" : "en-GB"))}
             className="rounded-lg border border-[#d5c7ad] bg-white px-2 py-1.5 text-[11px] font-bold text-[#1b365d] cursor-pointer"
           >
-            {accent === "en-GB" ? "🇬🇧 UK" : "🇺🇸 US"}
+            {accent === "en-GB" ? "Anh-Anh (UK)" : "Anh-Mỹ (US)"}
           </button>
         </div>
       )}

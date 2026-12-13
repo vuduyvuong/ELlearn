@@ -78,13 +78,21 @@ export default function DonatePage() {
   const [copiedKey, setCopiedKey] = useState<"account" | "note" | null>(null);
   const [localQrDataUrl, setLocalQrDataUrl] = useState<string>("");
 
+  const parsedCustomAmount = useMemo(() => {
+    const digits = customAmount.replace(/\D/g, "");
+    return digits ? Number(digits) : 0;
+  }, [customAmount]);
+
+  const isCustomAmountInvalid =
+    customAmount.trim().length > 0 &&
+    (!Number.isFinite(parsedCustomAmount) || parsedCustomAmount < 10_000);
+
   const effectiveAmount = useMemo(() => {
-    const parsed = Number(customAmount.replace(/\D/g, ""));
-    if (customAmount.trim() && Number.isFinite(parsed) && parsed >= 10_000) {
-      return parsed;
+    if (customAmount.trim().length > 0) {
+      return isCustomAmountInvalid ? 0 : parsedCustomAmount;
     }
     return selectedAmount;
-  }, [customAmount, selectedAmount]);
+  }, [customAmount, isCustomAmountInvalid, parsedCustomAmount, selectedAmount]);
 
   const transferNote = useMemo(() => {
     const trimmed = note.trim();
@@ -243,7 +251,13 @@ export default function DonatePage() {
                     placeholder="VD: 30000"
                     value={customAmount}
                     onChange={(e) => setCustomAmount(e.target.value)}
+                    className={isCustomAmountInvalid ? "border-[#8b2635] focus:border-[#8b2635]" : undefined}
                   />
+                  {isCustomAmountInvalid && (
+                    <p className="text-[11px] font-semibold text-[#8b2635]">
+                      Số tiền tối thiểu là 10.000đ. Vui lòng nhập từ 10.000đ trở lên.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-[#10223d]">
@@ -312,38 +326,52 @@ export default function DonatePage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-col items-center space-y-4 text-center">
-              <div className="rounded-2xl border-2 border-[#d8cbb1] bg-white p-3 shadow-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={qrSrc}
-                  alt={`VietQR ủng hộ ${formatVnd(effectiveAmount)}`}
-                  className="h-64 w-64 rounded-lg object-contain"
-                />
-              </div>
-              <div className="space-y-1">
-                <p className="font-editorial text-2xl font-bold text-[#8b2635]">
-                  {formatVnd(effectiveAmount)}
-                </p>
-                <p className="text-[11px] text-[#5b5346]">
-                  Quét bằng app ngân hàng để tự điền sẵn số tài khoản, số tiền &amp; nội dung CK
-                </p>
-                <p className="text-xs text-[#5b5346] flex items-center justify-center gap-1.5 pt-1">
-                  <Heart className="h-3.5 w-3.5 text-[#8b2635]" />
-                  Cảm ơn bạn đã tiếp sức cho dự án ELlearn IELTS!
-                </p>
-              </div>
+              {isCustomAmountInvalid ? (
+                <div className="flex h-64 w-64 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#8b2635]/50 bg-[#8b2635]/5 p-5 text-center">
+                  <QrCode className="h-10 w-10 text-[#8b2635]/60" />
+                  <p className="mt-3 text-xs font-bold text-[#8b2635]">
+                    Số tiền chưa hợp lệ (dưới 10.000đ)
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#5b5346]">
+                    Vui lòng nhập từ 10.000đ trở lên hoặc chọn lại mốc gợi ý để tạo mã VietQR.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-2xl border-2 border-[#d8cbb1] bg-white p-3 shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrSrc}
+                      alt={`VietQR ủng hộ ${formatVnd(effectiveAmount)}`}
+                      className="h-64 w-64 rounded-lg object-contain"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-editorial text-2xl font-bold text-[#8b2635]">
+                      {formatVnd(effectiveAmount)}
+                    </p>
+                    <p className="text-[11px] text-[#5b5346]">
+                      Quét bằng app ngân hàng để tự điền sẵn số tài khoản, số tiền &amp; nội dung CK
+                    </p>
+                    <p className="text-xs text-[#5b5346] flex items-center justify-center gap-1.5 pt-1">
+                      <Heart className="h-3.5 w-3.5 text-[#8b2635]" />
+                      Cảm ơn bạn đã tiếp sức cho dự án ELlearn IELTS!
+                    </p>
+                  </div>
 
-              {localQrDataUrl && (
-                <a
-                  href={localQrDataUrl}
-                  download={`vietqr-ellearn-${effectiveAmount}.png`}
-                  className="w-full"
-                >
-                  <Button variant="outline" size="sm" className="w-full">
-                    <Download className="mr-1.5 h-4 w-4" />
-                    Tải mã QR về máy
-                  </Button>
-                </a>
+                  {localQrDataUrl && (
+                    <a
+                      href={localQrDataUrl}
+                      download={`vietqr-ellearn-${effectiveAmount}.png`}
+                      className="w-full"
+                    >
+                      <Button variant="outline" size="sm" className="w-full">
+                        <Download className="mr-1.5 h-4 w-4" />
+                        Tải mã QR về máy
+                      </Button>
+                    </a>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>

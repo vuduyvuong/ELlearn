@@ -268,7 +268,7 @@ export default function TranslateImagePage() {
                 : "border-[#d5c7ad] bg-[#fffdf8] text-[#556070]",
             )}
           >
-            🇬🇧 Tiếng Anh → 🇻🇳 Tiếng Việt
+            Tiếng Anh (EN) → Tiếng Việt (VI)
           </button>
           <button
             type="button"
@@ -280,7 +280,7 @@ export default function TranslateImagePage() {
                 : "border-[#d5c7ad] bg-[#fffdf8] text-[#556070]",
             )}
           >
-            🇻🇳 Tiếng Việt → 🇬🇧 Tiếng Anh IELTS
+            Tiếng Việt (VI) → Tiếng Anh IELTS (EN)
           </button>
         </div>
 

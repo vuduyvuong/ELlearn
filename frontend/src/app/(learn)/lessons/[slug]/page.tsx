@@ -124,8 +124,8 @@ export default function LessonDetailPage() {
         <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="gold">Unit {String(lesson.order).padStart(2, "0")}</Badge>
-              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
+              <Badge variant="hero-gold">Unit {String(lesson.order).padStart(2, "0")}</Badge>
+              <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
                 {lesson.course.title}
               </span>
             </div>
@@ -145,7 +145,7 @@ export default function LessonDetailPage() {
               onClick={() => setAccent((a) => (a === "en-GB" ? "en-US" : "en-GB"))}
               className="rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white cursor-pointer"
             >
-              Giọng đọc: {accent === "en-GB" ? "🇬🇧 Anh-Anh (UK)" : "🇺🇸 Anh-Mỹ (US)"}
+              Giọng đọc: {accent === "en-GB" ? "Anh-Anh (UK)" : "Anh-Mỹ (US)"}
             </button>
             {session?.accessToken && (
               <Button

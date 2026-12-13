@@ -184,7 +184,8 @@ export class SearchService {
       };
     }
 
-    const cacheKey = `search:all:v1:${q.toLowerCase()}`;
+    const ipaNeedle = q.replace(/^\/+|\/+$/g, '').trim() || q;
+    const cacheKey = `search:all:v2:${q.toLowerCase()}`;
     return this.cache.getOrSet(
       cacheKey,
       async () => {
@@ -194,12 +195,14 @@ export class SearchService {
               where: {
                 OR: [
                   { word: { contains: q, mode: 'insensitive' } },
+                  { phoneticUk: { contains: ipaNeedle, mode: 'insensitive' } },
+                  { phoneticUs: { contains: ipaNeedle, mode: 'insensitive' } },
                   { meaningVi: { contains: q, mode: 'insensitive' } },
                   { collocations: { contains: q, mode: 'insensitive' } },
                   { wordFamily: { contains: q, mode: 'insensitive' } },
                 ],
               },
-              take: 15,
+              take: 20,
               include: {
                 lesson: { select: { id: true, slug: true, title: true } },
               },
@@ -220,7 +223,7 @@ export class SearchService {
             this.prisma.phonicsSymbol.findMany({
               where: {
                 OR: [
-                  { symbol: { contains: q, mode: 'insensitive' } },
+                  { symbol: { contains: ipaNeedle, mode: 'insensitive' } },
                   { label: { contains: q, mode: 'insensitive' } },
                   { vietnameseTrapVi: { contains: q, mode: 'insensitive' } },
                 ],

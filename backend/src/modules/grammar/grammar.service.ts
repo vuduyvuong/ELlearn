@@ -96,7 +96,11 @@ export class GrammarService {
     limit?: string;
     user?: AuthUser | null;
   }) {
-    const take = Math.min(60, Math.max(5, Number(params.limit) || 25));
+    const defaultTake = params.level || params.grammarId ? 50 : 150;
+    const take = Math.min(
+      200,
+      Math.max(5, Number(params.limit) || defaultTake),
+    );
     const where: Prisma.GrammarExerciseWhereInput = {
       ...(params.grammarId ? { grammarId: params.grammarId } : {}),
       ...(params.level ? { grammar: { level: params.level } } : {}),

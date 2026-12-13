@@ -38,7 +38,7 @@ export default function VocabularyPage() {
   const { data: res, isLoading } = useQuery({
     queryKey: ["vocabulary-list", level, q],
     queryFn: () => {
-      const qs = new URLSearchParams({ limit: "80" });
+      const qs = new URLSearchParams({ limit: "250" });
       if (level !== "ALL") qs.set("level", level);
       if (q.trim()) qs.set("q", q.trim());
       return apiGet<Vocabulary[]>(`/vocabulary?${qs.toString()}`);
@@ -71,7 +71,7 @@ export default function VocabularyPage() {
               size="sm"
               onClick={() => setAccent((a) => (a === "en-GB" ? "en-US" : "en-GB"))}
             >
-              {accent === "en-GB" ? "🇬🇧 Giọng UK" : "🇺🇸 Giọng US"}
+              {accent === "en-GB" ? "Giọng Anh-Anh (UK)" : "Giọng Anh-Mỹ (US)"}
             </Button>
             <Button
               variant={hideMeaning ? "emerald" : "outline"}
@@ -173,6 +173,29 @@ export default function VocabularyPage() {
             <div key={i} className="h-44 animate-pulse rounded-2xl bg-[#efe7d6]" />
           ))}
         </div>
+      ) : items.length === 0 ? (
+        <Card>
+          <CardContent className="space-y-3 py-10 text-center">
+            <p className="font-editorial text-lg font-bold text-[#10223d]">
+              Không tìm thấy từ vựng phù hợp{q.trim() ? ` với "${q.trim()}"` : ""}
+            </p>
+            <p className="text-xs text-[#556070]">
+              Hãy thử xóa bộ lọc hoặc chuyển sang trang Tra từ điển để tra cứu bất kỳ từ tiếng Anh nào.
+            </p>
+            <div className="flex justify-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setQ("");
+                  setLevel("ALL");
+                }}
+              >
+                Xóa bộ lọc
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       ) : view === "game" && currentWord ? (
         <Card className="mx-auto max-w-2xl border-b-[#8b2635]">
           <CardContent className="space-y-5 pt-6">

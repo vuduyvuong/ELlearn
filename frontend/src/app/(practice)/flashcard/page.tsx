@@ -149,7 +149,7 @@ function FlashcardStudioInner() {
             size="sm"
             onClick={() => setAccent(accent === "en-GB" ? "en-US" : "en-GB")}
           >
-            Giọng đọc: {accent === "en-GB" ? "🇬🇧 UK" : "🇺🇸 US"}
+            Giọng đọc: {accent === "en-GB" ? "Anh-Anh (UK)" : "Anh-Mỹ (US)"}
           </Button>
         }
       />
