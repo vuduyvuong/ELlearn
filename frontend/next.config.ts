@@ -67,6 +67,14 @@ const nextConfig: NextConfig = {
           source: "/api/auth/oauth",
           destination: `${apiOrigin}/api/auth/oauth`,
         },
+        {
+          source: "/api/auth/forgot-password",
+          destination: `${apiOrigin}/api/auth/forgot-password`,
+        },
+        {
+          source: "/api/auth/reset-password",
+          destination: `${apiOrigin}/api/auth/reset-password`,
+        },
       ],
       fallback: [
         {

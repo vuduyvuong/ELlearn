@@ -10,8 +10,20 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { loginSchema, oauthBridgeSchema, registerSchema } from './auth.schemas';
-import type { LoginDto, OAuthBridgeDto, RegisterDto } from './auth.schemas';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  oauthBridgeSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from './auth.schemas';
+import type {
+  ForgotPasswordDto,
+  LoginDto,
+  OAuthBridgeDto,
+  RegisterDto,
+  ResetPasswordDto,
+} from './auth.schemas';
 import { AuthService } from './auth.service';
 
 @Controller('auth')
@@ -26,6 +38,20 @@ export class AuthController {
   @Post('login')
   login(@Body(new ZodValidationPipe(loginSchema)) dto: LoginDto) {
     return this.authService.login(dto);
+  }
+
+  @Post('forgot-password')
+  forgotPassword(
+    @Body(new ZodValidationPipe(forgotPasswordSchema)) dto: ForgotPasswordDto,
+  ) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Post('reset-password')
+  resetPassword(
+    @Body(new ZodValidationPipe(resetPasswordSchema)) dto: ResetPasswordDto,
+  ) {
+    return this.authService.resetPassword(dto);
   }
 
   @Post('oauth')

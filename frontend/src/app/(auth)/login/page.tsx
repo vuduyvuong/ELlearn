@@ -75,7 +75,7 @@ export default function LoginPage() {
                   Mật khẩu
                 </label>
                 <Link
-                  href="/contact"
+                  href="/forgot-password"
                   className="text-[11px] font-semibold text-[#1b365d] hover:underline"
                 >
                   Quên mật khẩu?

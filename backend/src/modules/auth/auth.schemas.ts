@@ -23,6 +23,20 @@ export const oauthBridgeSchema = z.object({
   avatarUrl: z.string().url().max(500).optional(),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Email không hợp lệ').max(180),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(20, 'Mã đặt lại mật khẩu không hợp lệ').max(256),
+  password: z
+    .string()
+    .min(8, 'Mật khẩu mới cần tối thiểu 8 ký tự')
+    .max(128, 'Mật khẩu quá dài'),
+});
+
 export type RegisterDto = z.infer<typeof registerSchema>;
 export type LoginDto = z.infer<typeof loginSchema>;
 export type OAuthBridgeDto = z.infer<typeof oauthBridgeSchema>;
+export type ForgotPasswordDto = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordDto = z.infer<typeof resetPasswordSchema>;
