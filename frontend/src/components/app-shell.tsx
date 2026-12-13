@@ -203,16 +203,16 @@ export function AppShell({
         onMouseEnter={() => setSidebarExpanded(true)}
         onMouseLeave={() => setSidebarExpanded(false)}
         className={cn(
-          "oxford-rail-mat fixed top-0 left-0 z-40 hidden h-screen flex-col justify-between py-4 transition-all duration-200 lg:flex",
+          "oxford-rail-mat fixed top-0 left-0 z-40 hidden h-dvh flex-col overflow-hidden py-3 transition-all duration-200 lg:flex",
           sidebarExpanded
             ? "w-62 shadow-[16px_0_40px_-10px_rgba(16,34,61,0.35)]"
             : "w-[68px]",
         )}
       >
-        <div className="flex flex-col gap-1 px-2.5">
+        <div className="flex min-h-0 flex-1 flex-col gap-1 px-2.5">
           <Link
             href="/"
-            className="mb-3 flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-[#fffdf8]"
+            className="mb-2 flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 text-[#fffdf8]"
           >
             <OxfordCrestIcon className="h-9 w-9" />
             {sidebarExpanded && (
@@ -227,7 +227,7 @@ export function AppShell({
             )}
           </Link>
 
-          <nav className="space-y-1">
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-2">
             {MAIN_NAV.map((item) => {
               const Icon = item.icon;
               const active = isActive(item);
@@ -237,12 +237,12 @@ export function AppShell({
                   href={item.href}
                   title={!sidebarExpanded ? item.label : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold transition-all",
+                    "flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-bold transition-all",
                     active ? "oxford-nav-pill-active" : "oxford-nav-pill-idle",
                     !sidebarExpanded && "justify-center px-0",
                   )}
                 >
-                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   {sidebarExpanded && <span className="truncate">{item.label}</span>}
                 </Link>
               );
@@ -250,7 +250,7 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="space-y-1 border-t border-white/15 px-2.5 pt-3">
+        <div className="shrink-0 space-y-0.5 border-t border-white/15 px-2.5 pt-2.5">
           {session?.user?.role === "ADMIN" && (
             <Link
               href="/admin"
@@ -402,9 +402,9 @@ export function AppShell({
             className="fixed inset-0 bg-[#10223d]/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="oxford-rail-mat relative z-10 flex w-72 flex-col justify-between p-4 text-[#fffdf8]">
-            <div>
-              <div className="mb-4 flex items-center justify-between">
+          <div className="oxford-rail-mat relative z-10 flex h-dvh w-72 flex-col justify-between overflow-hidden p-4 text-[#fffdf8]">
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="mb-3 flex shrink-0 items-center justify-between">
                 <div className="flex items-center gap-2">
                   <OxfordCrestIcon className="h-8 w-8" />
                   <span className="font-editorial text-base font-bold">ELlearn IELTS</span>
@@ -417,7 +417,7 @@ export function AppShell({
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav className="space-y-1">
+              <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto pb-2">
                 {MAIN_NAV.map((item) => {
                   const Icon = item.icon;
                   const active = isActive(item);
